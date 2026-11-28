@@ -2,9 +2,11 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
 use App\Models\Permission;
+use App\Support\SubmittalPermission;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class PermissionSeeder extends Seeder
 {
@@ -13,8 +15,6 @@ class PermissionSeeder extends Seeder
      */
     public function run(): void
     {
-        // wanna create permession for actions [viewAll, create, update, delete] for each model
-
         $models = [
             'User',
             'Role',
@@ -86,7 +86,6 @@ class PermissionSeeder extends Seeder
             ],
         ];
 
-
         $permissions = [];
 
         foreach ($models as $model) {
@@ -100,6 +99,160 @@ class PermissionSeeder extends Seeder
                 ];
             }
         }
-        Permission::insert($permissions);
+
+        Permission::upsert(
+            $permissions,
+            ['name'],
+            ['description_en', 'description_ar', 'updated_at']
+        );
+
+        $this->seedSubmittalPermissions();
+        $this->migrateLegacySubmittalPermissions();
+    }
+
+    private function seedSubmittalPermissions(): void
+    {
+        $labels = [
+            SubmittalPermission::VIEW => [
+                'en' => 'View All Submittals',
+                'ar' => 'عرض جميع الطلبات',
+            ],
+            SubmittalPermission::ENTRY => [
+                'en' => 'Submittals Entry',
+                'ar' => 'إدخال الطلبات',
+            ],
+            SubmittalPermission::ACTION => [
+                'en' => 'Take Submittals Action',
+                'ar' => 'اتخاذ إجراء على الطلبات',
+            ],
+            SubmittalPermission::DELETE => [
+                'en' => 'Delete Submittals',
+                'ar' => 'حذف الطلبات',
+            ],
+            SubmittalPermission::VIEW_ATTACHMENTS => [
+                'en' => 'View All Submittals Attachments',
+                'ar' => 'عرض جميع مرفقات الطلبات',
+            ],
+            SubmittalPermission::CREATE_ATTACHMENTS => [
+                'en' => 'Create Submittals Attachments',
+                'ar' => 'إنشاء مرفقات الطلبات',
+            ],
+            SubmittalPermission::UPDATE_ATTACHMENTS => [
+                'en' => 'Update Submittal Attachments',
+                'ar' => 'تعديل مرفقات الطلبات',
+            ],
+            SubmittalPermission::DELETE_ATTACHMENTS => [
+                'en' => 'Delete Submittal Attachments',
+                'ar' => 'حذف مرفقات الطلبات',
+            ],
+        ];
+
+        $permissions = [];
+
+        foreach ($labels as $name => $label) {
+            $permissions[] = [
+                'name' => $name,
+                'description_en' => $label['en'],
+                'description_ar' => $label['ar'],
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+        }
+
+        Permission::upsert(
+            $permissions,
+            ['name'],
+            ['description_en', 'description_ar', 'updated_at']
+        );
+    }
+
+    /**
+     * Replace old per-type submittal permissions with the three global ones.
+     */
+    private function migrateLegacySubmittalPermissions(): void
+    {
+        $legacyMap = SubmittalPermission::legacyMap();
+
+        if (! $legacyMap) {
+            return;
+        }
+
+        $legacy = Permission::whereIn('name', array_keys($legacyMap))->get(['id', 'name']);
+
+        if ($legacy->isEmpty()) {
+            return;
+        }
+
+        $globalIds = Permission::whereIn('name', SubmittalPermission::all())->pluck('id', 'name');
+        $legacyIds = $legacy->pluck('id')->all();
+
+        $legacyIdsByTarget = [];
+
+        foreach ($legacy as $permission) {
+            $targets = $legacyMap[$permission->name] ?? [];
+
+            foreach ($targets as $target) {
+                if (isset($globalIds[$target])) {
+                    $legacyIdsByTarget[$target][] = $permission->id;
+                }
+            }
+        }
+
+        $directUserIds = DB::table('permission_user')
+            ->whereIn('permission_id', $legacyIds)
+            ->pluck('user_id')
+            ->all();
+
+        $roleIds = DB::table('permission_role')
+            ->whereIn('permission_id', $legacyIds)
+            ->pluck('role_id')
+            ->all();
+
+        $roleUserIds = $roleIds
+            ? DB::table('role_user')->whereIn('role_id', $roleIds)->pluck('user_id')->all()
+            : [];
+
+        foreach ([
+            ['table' => 'permission_user', 'owner' => 'user_id'],
+            ['table' => 'permission_role', 'owner' => 'role_id'],
+        ] as $pivot) {
+            $rows = DB::table($pivot['table'])
+                ->whereIn('permission_id', $legacyIds)
+                ->get(['permission_id', $pivot['owner']]);
+
+            foreach ($legacyIdsByTarget as $target => $ids) {
+                $ownerIds = $rows
+                    ->whereIn('permission_id', $ids)
+                    ->pluck($pivot['owner'])
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                if (! $ownerIds) {
+                    continue;
+                }
+
+                $targetId = $globalIds[$target];
+                $existing = DB::table($pivot['table'])
+                    ->where('permission_id', $targetId)
+                    ->pluck($pivot['owner'])
+                    ->all();
+
+                foreach (array_diff($ownerIds, $existing) as $ownerId) {
+                    DB::table($pivot['table'])->insert([
+                        'permission_id' => $targetId,
+                        $pivot['owner'] => $ownerId,
+                    ]);
+                }
+            }
+
+            DB::table($pivot['table'])->whereIn('permission_id', $legacyIds)->delete();
+        }
+
+        foreach (array_unique(array_merge($directUserIds, $roleUserIds)) as $userId) {
+            Cache::forget("user_permissions_{$userId}");
+        }
+
+        Permission::whereIn('id', $legacyIds)->delete();
     }
 }

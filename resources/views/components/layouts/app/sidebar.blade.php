@@ -35,6 +35,9 @@
                     @if(auth()->user()->hasPermissionTo('view_all_equipment'))
                         <flux:navlist.item icon="users" :href="route('equipment.index')" :current="request()->routeIs('equipment.index')" wire:navigate>{{ __('Equipment') }}</flux:navlist.item>
                     @endif
+                    @if(collect(\App\Support\SubmittalPermission::viewScopes())->contains(fn ($permission) => auth()->user()->hasPermissionTo($permission)))
+                        <flux:navlist.item icon="folder-open" :href="route('submittals.index')" :current="request()->routeIs('submittals.*') || request()->routeIs('tr.*') || request()->routeIs('ir.*') || request()->routeIs('rfssa.*') || request()->routeIs('rfsa.*') || request()->routeIs('mir.*')" wire:navigate>{{ __('Submittals') }}</flux:navlist.item>
+                    @endif
                     @if(auth()->user()->hasPermissionTo('update_setting'))
                         <flux:navlist.item icon="users" :href="route('project-settings.edit')" :current="request()->routeIs('project-settings.edit')" wire:navigate>{{ __('Project Settings') }}</flux:navlist.item>
                     @endif

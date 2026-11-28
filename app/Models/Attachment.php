@@ -68,9 +68,12 @@ class Attachment extends Model
 
     public function getViewUrlAttribute()
     {
-        // return route('attachments.view', ['encrypted_id' => $this->encrypted_id]);
-        return Storage::disk('s3')->temporaryUrl($this->path, now()->addMinutes(5));
-
+        try {
+            return Storage::disk('s3')->temporaryUrl($this->path, now()->addMinutes(5));
+        } catch (\Throwable $e) {
+            // Local/fake disks do not support temporary URLs.
+            return route('attachments.view', ['encrypted_id' => $this->encrypted_id]);
+        }
     }
 
 }

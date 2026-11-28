@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Role;
 use Illuminate\Http\JsonResponse;
 use App\Models\Permission;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 class RoleController extends Controller
@@ -42,17 +43,28 @@ class RoleController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
         ]);
+        $userIds = $role->users()->pluck('users.id');
+
         DB::transaction(function () use ($validated, $role, $request) {
             $role->update($validated);
             $role->permissions()->sync($request->permissions);
         });
+
+        User::clearPermissionCacheFor($userIds);
+
         return response()->json($role->load('permissions'));
     }
 
     public function destroy(Request $request, Role $role)
     {
         abort_if(!$request->user()->hasPermissionTo('delete_role'), 403);
+
+        $userIds = $role->users()->pluck('users.id');
+
         $role->delete();
+
+        User::clearPermissionCacheFor($userIds);
+
         return response()->json(null, JsonResponse::HTTP_NO_CONTENT);
     }
 }

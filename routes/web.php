@@ -12,6 +12,7 @@ use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\RequiredApprovalController;
 use App\Http\Controllers\EquipmentController;
+use App\Http\Controllers\SubmittalController;
 use App\Http\Controllers\SettingController;
 use Illuminate\Support\Facades\Route;
 
@@ -76,6 +77,22 @@ Route::middleware(['auth', 'language'])->group(function () {
         Route::put('equipment/{equipment}', 'update');
         Route::delete('equipment/{equipment}', 'destroy');
     });
+
+    Route::controller(SubmittalController::class)->group(function () {
+        Route::get('submittals', 'index')->name('submittals.index');
+    });
+
+    // Generated submittal documents: one controller, one route set per registry entry.
+    foreach (config('submittals') as $type => $definition) {
+        Route::controller(SubmittalController::class)->group(function () use ($type) {
+            Route::get($type, 'index')->name($type . '.index');
+            Route::get($type . '/{record}', 'show')->name($type . '.show');
+            Route::post($type, 'store')->name($type . '.store');
+            Route::put($type . '/{record}', 'update')->name($type . '.update');
+            Route::put($type . '/{record}/action', 'action')->name($type . '.action');
+            Route::delete($type . '/{record}', 'destroy')->name($type . '.destroy');
+        });
+    }
 
     // settings
     Route::controller(SettingController::class)->group(function () {

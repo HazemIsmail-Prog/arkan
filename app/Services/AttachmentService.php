@@ -13,6 +13,13 @@ class AttachmentService
         return $path;
     }
 
+    public static function saveRawToDisk(string $contents, $subFolderName, string $filename): string
+    {
+        $path = 'attachments/' . $subFolderName . '/' . $filename;
+        Storage::disk('s3')->put($path, $contents);
+        return $path;
+    }
+
     public static function deleteFromDisk($path)
     {
         if (Storage::disk('s3')->exists($path)) {

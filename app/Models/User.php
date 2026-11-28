@@ -107,6 +107,16 @@ class User extends Authenticatable
         cache()->forget("user_permissions_{$this->id}");
     }
 
+    /**
+     * @param  iterable<int, mixed>  $userIds
+     */
+    public static function clearPermissionCacheFor(iterable $userIds): void
+    {
+        foreach (array_unique(collect($userIds)->all()) as $userId) {
+            cache()->forget("user_permissions_{$userId}");
+        }
+    }
+
     // haspermission
     public function hasPermissionTo($permission)
     {

@@ -1,0 +1,181 @@
+<?php
+
+namespace App\Models\Concerns;
+
+use App\Models\Attachment;
+use App\Models\User;
+use App\Support\SubmittalPermission;
+
+/**
+ * Shared behaviour for every generated submittal document model.
+ *
+ * A model only needs to define its table, casts and submittalKey(); numbering,
+ * attachment visibility and permission flags are handled here.
+ */
+trait HasSubmittalBehaviour
+{
+    /**
+     * Register the permission flags without redeclaring Model's $appends
+     * property (a trait/parent property with a different default is fatal).
+     */
+    public function initializeHasSubmittalBehaviour(): void
+    {
+        $this->appends = array_merge($this->appends, [
+            'can_update',
+            'can_action',
+            'can_revise',
+            'can_delete',
+            'can_view_attachment',
+            'can_create_attachment',
+            'can_update_attachment',
+            'can_delete_attachment',
+        ]);
+    }
+
+    /**
+     * Short key shared by the morph map and the submittals config.
+     */
+    abstract public function submittalKey(): string;
+
+    /**
+     * Column that stores the document number (e.g. "tr_number").
+     */
+    public function numberField(): string
+    {
+        return $this->submittalKey() . '_number';
+    }
+
+    /**
+     * Next zero-padded number for this document type.
+     */
+    public static function nextNumber(): string
+    {
+        $field = (new static())->numberField();
+
+        $max = static::query()
+            ->pluck($field)
+            ->map(fn ($number): int => (int) $number)
+            ->filter(fn (int $number): bool => $number > 0)
+            ->max() ?? 0;
+
+        return str_pad((string) ($max + 1), 3, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * User who originally submitted this document.
+     */
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Approver who last actioned this document.
+     */
+    public function actioner()
+    {
+        return $this->belongsTo(User::class, 'actioned_by');
+    }
+
+    /**
+     * Attachments visible to the current user.
+     */
+    public function attachments()
+    {
+        $query = $this->morphMany(Attachment::class, 'attachable');
+
+        if (! $this->hasSubmittalPermission('view_confidential_attachments')) {
+            $query->where('is_confidential', false);
+        }
+
+        return $query;
+    }
+
+    public function getCanUpdateAttribute()
+    {
+        return ! $this->actioned_at
+            && $this->hasSubmittalPermission(SubmittalPermission::ENTRY);
+    }
+
+    public function getCanActionAttribute()
+    {
+        return ! $this->actioned_at
+            && $this->hasSubmittalPermission(SubmittalPermission::ACTION);
+    }
+
+    public function getCanReviseAttribute($value)
+    {
+        if (! is_null($value)) {
+            return (bool) $value;
+        }
+
+        return (int) $this->revision >= (int) $this->latestRevision();
+    }
+
+    /**
+     * Highest revision currently stored for this document number.
+     */
+    public function latestRevision(): string
+    {
+        $numberField = $this->numberField();
+
+        $latest = static::query()
+            ->where($numberField, $this->{$numberField})
+            ->max('revision');
+
+        return (string) ($latest ?? $this->revision);
+    }
+
+    public function getCanDeleteAttribute()
+    {
+        return $this->hasSubmittalPermission(SubmittalPermission::DELETE);
+    }
+
+    public function getCanViewAttachmentAttribute()
+    {
+        return $this->hasAnySubmittalPermission(SubmittalPermission::attachmentViewScopes());
+    }
+
+    public function getCanCreateAttachmentAttribute()
+    {
+        return $this->hasAnySubmittalPermission([
+            SubmittalPermission::CREATE_ATTACHMENTS,
+            SubmittalPermission::ENTRY,
+        ]);
+    }
+
+    public function getCanUpdateAttachmentAttribute()
+    {
+        return $this->hasAnySubmittalPermission([
+            SubmittalPermission::UPDATE_ATTACHMENTS,
+            SubmittalPermission::ENTRY,
+        ]);
+    }
+
+    public function getCanDeleteAttachmentAttribute()
+    {
+        return $this->hasAnySubmittalPermission([
+            SubmittalPermission::DELETE_ATTACHMENTS,
+            SubmittalPermission::DELETE,
+        ]);
+    }
+
+    private function hasSubmittalPermission(string $name): bool
+    {
+        return auth()->check() && auth()->user()->hasPermissionTo($name);
+    }
+
+    /**
+     * @param  array<int, string>  $names
+     */
+    private function hasAnySubmittalPermission(array $names): bool
+    {
+        if (! auth()->check()) {
+            return false;
+        }
+
+        return collect($names)->contains(
+            fn (string $name) => auth()->user()->hasPermissionTo($name)
+        );
+    }
+}

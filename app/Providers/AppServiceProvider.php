@@ -25,9 +25,13 @@ class AppServiceProvider extends ServiceProvider
     {
         Model::unguard();
         Model::preventLazyLoading();
-        Relation::enforceMorphMap([
+        $submittalTypes = collect(config('submittals'))
+            ->mapWithKeys(fn (array $definition, string $key): array => [$key => $definition['model']])
+            ->all();
+
+        Relation::enforceMorphMap(array_merge([
             'document' => Document::class,
             'setting' => Setting::class,
-        ]);
+        ], $submittalTypes));
     }
 }
