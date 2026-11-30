@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -11,7 +12,7 @@ use Illuminate\Support\Str;
 
 class User extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
+    /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
     /**
@@ -23,6 +24,7 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'signature_path',
     ];
 
     /**
@@ -65,6 +67,15 @@ class User extends Authenticatable
     public function getInitialsAttribute(): string
     {
         return $this->initials();
+    }
+
+    public function getSignatureUrlAttribute(): ?string
+    {
+        if (! $this->signature_path) {
+            return null;
+        }
+
+        return asset('storage/'.$this->signature_path);
     }
 
     public function roles()
@@ -124,10 +135,10 @@ class User extends Authenticatable
         return $this->getAllPermissionsAttribute()->contains($permission);
     }
 
-
     // permissions
 
-    public function getCanUpdateAttribute(){
+    public function getCanUpdateAttribute()
+    {
         return auth()->user()->hasPermissionTo('update_user');
     }
 

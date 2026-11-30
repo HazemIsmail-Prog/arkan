@@ -1,29 +1,27 @@
 <?php
 
+use App\Http\Controllers\AttachmentController;
+use App\Http\Controllers\CompanyController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\EquipmentController;
+use App\Http\Controllers\PermissionController;
+use App\Http\Controllers\RequiredApprovalController;
+use App\Http\Controllers\RoleController;
+use App\Http\Controllers\SettingController;
+use App\Http\Controllers\SubmittalController;
+use App\Http\Controllers\UserController;
 use App\Livewire\Settings\Appearance;
 use App\Livewire\Settings\Password;
 use App\Livewire\Settings\Profile;
-use App\Http\Controllers\UserController;
-use App\Http\Controllers\RoleController;
-use App\Http\Controllers\PermissionController;
-use App\Http\Controllers\CompanyController;
-use App\Http\Controllers\DocumentController;
-use App\Http\Controllers\AttachmentController;
-use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\RequiredApprovalController;
-use App\Http\Controllers\EquipmentController;
-use App\Http\Controllers\SubmittalController;
-use App\Http\Controllers\SettingController;
+use App\Livewire\Settings\Signature;
 use Illuminate\Support\Facades\Route;
-
 
 Route::get('/', function () {
     return redirect()->route('dashboard');
 })->name('home');
 
-
 Route::middleware(['auth', 'language'])->group(function () {
-    
 
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
@@ -85,12 +83,12 @@ Route::middleware(['auth', 'language'])->group(function () {
     // Generated submittal documents: one controller, one route set per registry entry.
     foreach (config('submittals') as $type => $definition) {
         Route::controller(SubmittalController::class)->group(function () use ($type) {
-            Route::get($type, 'index')->name($type . '.index');
-            Route::get($type . '/{record}', 'show')->name($type . '.show');
-            Route::post($type, 'store')->name($type . '.store');
-            Route::put($type . '/{record}', 'update')->name($type . '.update');
-            Route::put($type . '/{record}/action', 'action')->name($type . '.action');
-            Route::delete($type . '/{record}', 'destroy')->name($type . '.destroy');
+            Route::get($type, 'index')->name($type.'.index');
+            Route::get($type.'/{record}', 'show')->name($type.'.show');
+            Route::post($type, 'store')->name($type.'.store');
+            Route::put($type.'/{record}', 'update')->name($type.'.update');
+            Route::put($type.'/{record}/action', 'action')->name($type.'.action');
+            Route::delete($type.'/{record}', 'destroy')->name($type.'.destroy');
         });
     }
 
@@ -113,6 +111,7 @@ Route::middleware(['auth', 'language'])->group(function () {
     Route::redirect('settings', 'settings/profile');
 
     Route::get('settings/profile', Profile::class)->name('settings.profile');
+    Route::get('settings/signature', Signature::class)->name('settings.signature');
     Route::get('settings/password', Password::class)->name('settings.password');
     Route::get('settings/appearance', Appearance::class)->name('settings.appearance');
 });
