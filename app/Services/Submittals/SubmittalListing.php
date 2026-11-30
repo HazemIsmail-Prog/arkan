@@ -47,7 +47,8 @@ final class SubmittalListing
             ->when($filters['date'] ?? null, fn ($query, $value) => $query->where('date', $value))
             ->when(filter_var($filters['unactioned_only'] ?? false, FILTER_VALIDATE_BOOLEAN), fn ($query) => $query->whereNull('actioned_at'))
             ->with($definition->eagerLoads())
-            ->orderBy($filters['sort'] ?? 'id', $filters['sort_direction'] ?? 'desc')
+            ->orderByDesc('number')
+            ->orderByDesc('revision')
             ->paginate($request->per_page ?? 100);
 
         $this->markLatestRevisions($records->getCollection(), $definition);
