@@ -1,0 +1,435 @@
+<x-layouts.app :title="__('Submittals')">
+
+    @php
+        $entrySubmittals = auth()->user()->hasPermissionTo(\App\Support\SubmittalPermission::ENTRY);
+        $actionSubmittals = auth()->user()->hasPermissionTo(\App\Support\SubmittalPermission::ACTION);
+        $canViewSubmittals = collect(\App\Support\SubmittalPermission::viewScopes())
+            ->contains(fn ($permission) => auth()->user()->hasPermissionTo($permission));
+        $canViewSubmittalAttachments = collect(\App\Support\SubmittalPermission::attachmentViewScopes())
+            ->contains(fn ($permission) => auth()->user()->hasPermissionTo($permission));
+        $activeType = $activeType ?? 'tr';
+        $activeSchema = $submittalSchemas[$activeType] ?? [];
+        $activeLabel = __($activeSchema['label'] ?? strtoupper($activeType));
+        $tabs = [
+            'tr' => ['label' => __('TR'), 'panel' => 'tr-tab-panel', 'heading' => __('Transmittal')],
+            'ir' => ['label' => __('IR'), 'panel' => 'ir-tab-panel', 'heading' => __('Inspection Request')],
+            'rfssa' => ['label' => __('RFSSA'), 'panel' => 'rfssa-tab-panel', 'heading' => __('Request for Site Specific Approval')],
+            'rfsa' => ['label' => __('RFSA'), 'panel' => 'rfsa-tab-panel', 'heading' => __('Request for Sub-contractor Approval')],
+            'mir' => ['label' => __('MIR'), 'panel' => 'mir-tab-panel', 'heading' => __('Material Inspection Request')],
+        ];
+    @endphp
+    <script>
+        window.submittalSchemas = @json($submittalSchemas);
+        window.submittalNextNumbers = @json($submittalNextNumbers);
+        window.submittalUnactionedCounts = @json($submittalUnactionedCounts ?? []);
+        window.submittalOptions = @json($submittalOptions);
+        window.trCurrentDate = @json(now()->toDateString());
+        window.canTakeSubmittalsAction = @json($actionSubmittals);
+    </script>
+
+    <div>
+        <div class="flex h-full w-full flex-1 flex-col gap-4 rounded-xl">
+            <div class="flex items-center justify-between mb-2">
+                <h2 class="text-2xl font-semibold">{{ __('Submittals') }}</h2>
+            </div>
+
+            <div role="tablist" class="flex items-center gap-4 border-b border-zinc-200 dark:border-zinc-700">
+                @foreach ($tabs as $type => $tab)
+                    @if($canViewSubmittals)
+                        <a
+                            href="{{ route($type.'.index') }}"
+                            role="tab"
+                            aria-controls="{{ $tab['panel'] }}"
+                            aria-selected="{{ $activeType === $type ? 'true' : 'false' }}"
+                            @class([
+                                'inline-flex items-center gap-2 px-1 pb-2 text-sm font-medium border-b-2 -mb-px',
+                                'border-blue-500 text-blue-600 dark:text-blue-400' => $activeType === $type,
+                                'border-transparent text-zinc-500 hover:text-zinc-700 dark:text-zinc-400' => $activeType !== $type,
+                            ])
+                        >
+                            <span>{{ $tab['label'] }}</span>
+                            <span
+                                data-submittal-tab-count="{{ $type }}"
+                                class="inline-flex min-w-5 items-center justify-center rounded-full bg-red-100 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-red-700 dark:bg-red-900/40 dark:text-red-200"
+                                @style(['display: none' => ($submittalUnactionedCounts[$type] ?? 0) === 0])
+                            >{{ $submittalUnactionedCounts[$type] ?? 0 }}</span>
+                        </a>
+                    @endif
+                @endforeach
+            </div>
+
+            @if($canViewSubmittals)
+                <div id="{{ $tabs[$activeType]['panel'] }}" role="tabpanel" class="flex flex-col gap-4">
+                    <div
+                        @if($activeType === 'tr') x-data="trComponent()"
+                        @elseif($activeType === 'ir') x-data="irComponent()"
+                        @elseif($activeType === 'rfssa') x-data="rfssaComponent()"
+                        @elseif($activeType === 'rfsa') x-data="rfsaComponent()"
+                        @elseif($activeType === 'mir') x-data="mirComponent()"
+                        @endif
+                        x-on:attachment-updated.window="handleAttachmentUpdatedEvent"
+                        x-on:attachment-added.window="handleAttachmentAddedEvent"
+                        x-on:attachment-deleted.window="handleAttachmentDeletedEvent"
+                    >
+                        @include('modals.submittal-form', ['type' => $activeType, 'label' => $activeLabel, 'schema' => $activeSchema])
+                        @if($actionSubmittals)
+                            @include('modals.submittal-action-form', [
+                                'type' => $activeType,
+                                'label' => $activeLabel,
+                                'showItems' => $submittalActionForms[$activeType]['show_items'],
+                                'itemActionOptions' => $submittalActionForms[$activeType]['item_action_options'],
+                                'fields' => $submittalActionForms[$activeType]['fields'],
+                            ])
+                        @endif
+
+                        <template x-if="error">
+                            <div class="rounded-lg bg-red-100 px-4 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300" x-text="error"></div>
+                        </template>
+
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <h3 class="text-lg font-semibold">
+                                    {{ $tabs[$activeType]['heading'] }} <span class="text-gray-500 text-xs" x-text="total"></span>
+                                </h3>
+                                <span x-show="unactionedCount > 0" x-cloak class="inline-flex items-center rounded-full bg-red-100 px-2.5 py-1 text-xs font-medium text-red-700 dark:bg-red-900/40 dark:text-red-200">
+                                    <span x-text="unactionedCount"></span>
+                                    <span class="ms-1">{{ __('unactioned') }}</span>
+                                </span>
+                            </div>
+                            @if($entrySubmittals)
+                                <flux:button variant="primary" @click="showCreateFormModal">
+                                    {{ __('Create :type', ['type' => $activeLabel]) }}
+                                </flux:button>
+                            @endif
+                        </div>
+
+                        <div class="flex flex-col gap-4">
+                            <div class="table-container">
+                                <table>
+                                    <thead>
+                                        @if($activeType === 'tr')
+                                            <tr>
+                                                <th>{{ __('TR #') }}</th><th>{{ __('Rev') }}</th><th>{{ __('Date') }}</th>
+                                                <th>{{ __('Created By') }}</th><th>{{ __('Actioned By') }}</th><th></th>
+                                            </tr>
+                                            <tr>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.tr_number" /></th>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
+                                                <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
+                                                <th></th>
+                                                <th>
+                                                    <label class="inline-flex items-center gap-2 text-xs font-normal text-zinc-600 dark:text-zinc-300">
+                                                        <input type="checkbox" x-model="filters.unactioned_only" class="rounded border-zinc-300 text-blue-600 shadow-sm focus:ring-blue-500 dark:border-zinc-600 dark:bg-zinc-800">
+                                                        <span>{{ __('Unactioned only') }}</span>
+                                                    </label>
+                                                </th>
+                                                <th><flux:button variant="outline" @click="clearFilters">{{ __('Clear Filters') }}</flux:button></th>
+                                            </tr>
+                                        @elseif($activeType === 'ir')
+                                            <tr>
+                                                <th>{{ __('IR #') }}</th><th>{{ __('Rev') }}</th><th>{{ __('Date') }}</th>
+                                                <th>{{ __('Created By') }}</th><th>{{ __('Actioned By') }}</th><th></th>
+                                            </tr>
+                                            <tr>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.ir_number" /></th>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
+                                                <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
+                                                <th></th>
+                                                <th>
+                                                    <label class="inline-flex items-center gap-2 text-xs font-normal text-zinc-600 dark:text-zinc-300">
+                                                        <input type="checkbox" x-model="filters.unactioned_only" class="rounded border-zinc-300 text-blue-600 shadow-sm focus:ring-blue-500 dark:border-zinc-600 dark:bg-zinc-800">
+                                                        <span>{{ __('Unactioned only') }}</span>
+                                                    </label>
+                                                </th>
+                                                <th><flux:button variant="outline" @click="clearFilters">{{ __('Clear Filters') }}</flux:button></th>
+                                            </tr>
+                                        @elseif($activeType === 'rfssa')
+                                            <tr>
+                                                <th>{{ __('RFSSA #') }}</th><th>{{ __('Rev') }}</th><th>{{ __('Date') }}</th>
+                                                <th>{{ __('Created By') }}</th><th>{{ __('Actioned By') }}</th><th></th>
+                                            </tr>
+                                            <tr>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.rfssa_number" /></th>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
+                                                <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
+                                                <th></th>
+                                                <th>
+                                                    <label class="inline-flex items-center gap-2 text-xs font-normal text-zinc-600 dark:text-zinc-300">
+                                                        <input type="checkbox" x-model="filters.unactioned_only" class="rounded border-zinc-300 text-blue-600 shadow-sm focus:ring-blue-500 dark:border-zinc-600 dark:bg-zinc-800">
+                                                        <span>{{ __('Unactioned only') }}</span>
+                                                    </label>
+                                                </th>
+                                                <th><flux:button variant="outline" @click="clearFilters">{{ __('Clear Filters') }}</flux:button></th>
+                                            </tr>
+                                        @elseif($activeType === 'rfsa')
+                                            <tr>
+                                                <th>{{ __('RFSA #') }}</th><th>{{ __('Rev') }}</th><th>{{ __('Date') }}</th>
+                                                <th>{{ __('Created By') }}</th><th>{{ __('Actioned By') }}</th><th></th>
+                                            </tr>
+                                            <tr>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.rfsa_number" /></th>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
+                                                <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
+                                                <th></th>
+                                                <th>
+                                                    <label class="inline-flex items-center gap-2 text-xs font-normal text-zinc-600 dark:text-zinc-300">
+                                                        <input type="checkbox" x-model="filters.unactioned_only" class="rounded border-zinc-300 text-blue-600 shadow-sm focus:ring-blue-500 dark:border-zinc-600 dark:bg-zinc-800">
+                                                        <span>{{ __('Unactioned only') }}</span>
+                                                    </label>
+                                                </th>
+                                                <th><flux:button variant="outline" @click="clearFilters">{{ __('Clear Filters') }}</flux:button></th>
+                                            </tr>
+                                        @elseif($activeType === 'mir')
+                                            <tr>
+                                                <th>{{ __('MIR #') }}</th><th>{{ __('Rev') }}</th><th>{{ __('Date') }}</th>
+                                                <th>{{ __('Created By') }}</th><th>{{ __('Actioned By') }}</th><th></th>
+                                            </tr>
+                                            <tr>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.mir_number" /></th>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
+                                                <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
+                                                <th></th>
+                                                <th>
+                                                    <label class="inline-flex items-center gap-2 text-xs font-normal text-zinc-600 dark:text-zinc-300">
+                                                        <input type="checkbox" x-model="filters.unactioned_only" class="rounded border-zinc-300 text-blue-600 shadow-sm focus:ring-blue-500 dark:border-zinc-600 dark:bg-zinc-800">
+                                                        <span>{{ __('Unactioned only') }}</span>
+                                                    </label>
+                                                </th>
+                                                <th><flux:button variant="outline" @click="clearFilters">{{ __('Clear Filters') }}</flux:button></th>
+                                            </tr>
+                                        @endif
+                                    </thead>
+                                    <tbody>
+                                        @if($activeType === 'tr')
+                                            <template x-if="trs.length === 0"><tr><td colspan="6" class="text-center text-gray-400 py-8">{{ __('No TRs found.') }}</td></tr></template>
+                                            <template x-for="tr in trs" :key="tr.id + getLastUpdatedAttachment(tr)">
+                                                <tr>
+                                                    <td class="whitespace-nowrap" x-text="tr.tr_number"></td>
+                                                    <td x-text="tr.revision"></td>
+                                                    <td class="whitespace-nowrap" x-text="formatDate(tr.date)"></td>
+                                                    <td class="align-top">
+                                                        <div class="min-w-44 py-1">
+                                                            <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="tr.creator?.name || '—'"></div>
+                                                            <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500" x-text="tr.creator?.company_name || ''"></div>
+                                                            <div class="mt-2 flex flex-col text-xs text-zinc-500 dark:text-zinc-400">
+                                                                <span class="font-medium text-zinc-600 dark:text-zinc-300" x-text="formatDateOnly(tr.created_at)"></span>
+                                                                <span x-text="formatTimeOnly(tr.created_at)"></span>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td class="align-top">
+                                                        <div class="min-w-44 py-1">
+                                                            <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="tr.actioner?.name || '—'"></div>
+                                                            <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500" x-text="tr.actioner?.company_name || ''"></div>
+                                                            <div class="mt-2 flex flex-col text-xs" x-show="tr.actioned_at">
+                                                                <span class="font-medium text-emerald-700 dark:text-emerald-300" x-text="formatDateOnly(tr.actioned_at)"></span>
+                                                                <span class="text-zinc-500 dark:text-zinc-400" x-text="formatTimeOnly(tr.actioned_at)"></span>
+                                                            </div>
+                                                            <span x-show="!tr.actioned_at" class="mt-2 inline-flex w-fit items-center rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-600 dark:bg-red-950/40 dark:text-red-300">{{ __('Pending') }}</span>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <div class="flex flex-col items-end gap-2">
+                                                            <template x-if="tr.can_view_attachment">
+                                                                <div x-data="{ attachable: tr, attachable_type: 'tr' }">
+                                                                    @include('includes.attachments-list')
+                                                                </div>
+                                                            </template>
+                                                            <div class="flex gap-1 justify-end items-center">
+                                                                @include('includes.submittal-row-actions', ['record' => 'tr', 'onRevise' => 'showRevisionFormModal(tr)', 'onEdit' => 'showEditFormModal(tr)', 'onDelete' => 'deleteTr(tr)', 'deleting' => 'deleting === tr.id'])
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        @elseif($activeType === 'ir')
+                                            <template x-if="irs.length === 0"><tr><td colspan="6" class="text-center text-gray-400 py-8">{{ __('No IRs found.') }}</td></tr></template>
+                                            <template x-for="ir in irs" :key="ir.id + getLastUpdatedAttachment(ir)">
+                                                <tr>
+                                                    <td class="whitespace-nowrap" x-text="ir.ir_number"></td>
+                                                    <td x-text="ir.revision"></td>
+                                                    <td class="whitespace-nowrap" x-text="formatDate(ir.date)"></td>
+                                                    <td class="align-top">
+                                                        <div class="min-w-44 py-1">
+                                                            <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="ir.creator?.name || '—'"></div>
+                                                            <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500" x-text="ir.creator?.company_name || ''"></div>
+                                                            <div class="mt-2 flex flex-col text-xs text-zinc-500 dark:text-zinc-400">
+                                                                <span class="font-medium text-zinc-600 dark:text-zinc-300" x-text="formatDateOnly(ir.created_at)"></span>
+                                                                <span x-text="formatTimeOnly(ir.created_at)"></span>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td class="align-top">
+                                                        <div class="min-w-44 py-1">
+                                                            <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="ir.actioner?.name || '—'"></div>
+                                                            <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500" x-text="ir.actioner?.company_name || ''"></div>
+                                                            <div class="mt-2 flex flex-col text-xs" x-show="ir.actioned_at">
+                                                                <span class="font-medium text-emerald-700 dark:text-emerald-300" x-text="formatDateOnly(ir.actioned_at)"></span>
+                                                                <span class="text-zinc-500 dark:text-zinc-400" x-text="formatTimeOnly(ir.actioned_at)"></span>
+                                                            </div>
+                                                            <span x-show="!ir.actioned_at" class="mt-2 inline-flex w-fit items-center rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-600 dark:bg-red-950/40 dark:text-red-300">{{ __('Pending') }}</span>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <div class="flex flex-col items-end gap-2">
+                                                            <template x-if="ir.can_view_attachment">
+                                                                <div x-data="{ attachable: ir, attachable_type: 'ir' }">
+                                                                    @include('includes.attachments-list')
+                                                                </div>
+                                                            </template>
+                                                            <div class="flex gap-1 justify-end items-center">
+                                                                @include('includes.submittal-row-actions', ['record' => 'ir', 'onRevise' => 'showRevisionFormModal(ir)', 'onEdit' => 'showEditFormModal(ir)', 'onDelete' => 'deleteIr(ir)', 'deleting' => 'deleting === ir.id'])
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        @elseif($activeType === 'rfssa')
+                                            <template x-if="rfssas.length === 0"><tr><td colspan="6" class="text-center text-gray-400 py-8">{{ __('No RFSSAs found.') }}</td></tr></template>
+                                            <template x-for="rfssa in rfssas" :key="rfssa.id + getLastUpdatedAttachment(rfssa)">
+                                                <tr>
+                                                    <td class="whitespace-nowrap" x-text="rfssa.rfssa_number"></td>
+                                                    <td x-text="rfssa.revision"></td>
+                                                    <td class="whitespace-nowrap" x-text="formatDate(rfssa.date)"></td>
+                                                    <td class="align-top">
+                                                        <div class="min-w-44 py-1">
+                                                            <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="rfssa.creator?.name || '—'"></div>
+                                                            <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500" x-text="rfssa.creator?.company_name || ''"></div>
+                                                            <div class="mt-2 flex flex-col text-xs text-zinc-500 dark:text-zinc-400">
+                                                                <span class="font-medium text-zinc-600 dark:text-zinc-300" x-text="formatDateOnly(rfssa.created_at)"></span>
+                                                                <span x-text="formatTimeOnly(rfssa.created_at)"></span>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td class="align-top">
+                                                        <div class="min-w-44 py-1">
+                                                            <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="rfssa.actioner?.name || '—'"></div>
+                                                            <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500" x-text="rfssa.actioner?.company_name || ''"></div>
+                                                            <div class="mt-2 flex flex-col text-xs" x-show="rfssa.actioned_at">
+                                                                <span class="font-medium text-emerald-700 dark:text-emerald-300" x-text="formatDateOnly(rfssa.actioned_at)"></span>
+                                                                <span class="text-zinc-500 dark:text-zinc-400" x-text="formatTimeOnly(rfssa.actioned_at)"></span>
+                                                            </div>
+                                                            <span x-show="!rfssa.actioned_at" class="mt-2 inline-flex w-fit items-center rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-600 dark:bg-red-950/40 dark:text-red-300">{{ __('Pending') }}</span>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <div class="flex flex-col items-end gap-2">
+                                                            <template x-if="rfssa.can_view_attachment">
+                                                                <div x-data="{ attachable: rfssa, attachable_type: 'rfssa' }">
+                                                                    @include('includes.attachments-list')
+                                                                </div>
+                                                            </template>
+                                                            <div class="flex gap-1 justify-end items-center">
+                                                                @include('includes.submittal-row-actions', ['record' => 'rfssa', 'onRevise' => 'showRevisionFormModal(rfssa)', 'onEdit' => 'showEditFormModal(rfssa)', 'onDelete' => 'deleteRfssa(rfssa)', 'deleting' => 'deleting === rfssa.id'])
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        @elseif($activeType === 'rfsa')
+                                            <template x-if="rfsas.length === 0"><tr><td colspan="6" class="text-center text-gray-400 py-8">{{ __('No RFSAs found.') }}</td></tr></template>
+                                            <template x-for="rfsa in rfsas" :key="rfsa.id + getLastUpdatedAttachment(rfsa)">
+                                                <tr>
+                                                    <td class="whitespace-nowrap" x-text="rfsa.rfsa_number"></td>
+                                                    <td x-text="rfsa.revision"></td>
+                                                    <td class="whitespace-nowrap" x-text="formatDate(rfsa.date)"></td>
+                                                    <td class="align-top">
+                                                        <div class="min-w-44 py-1">
+                                                            <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="rfsa.creator?.name || '—'"></div>
+                                                            <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500" x-text="rfsa.creator?.company_name || ''"></div>
+                                                            <div class="mt-2 flex flex-col text-xs text-zinc-500 dark:text-zinc-400">
+                                                                <span class="font-medium text-zinc-600 dark:text-zinc-300" x-text="formatDateOnly(rfsa.created_at)"></span>
+                                                                <span x-text="formatTimeOnly(rfsa.created_at)"></span>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td class="align-top">
+                                                        <div class="min-w-44 py-1">
+                                                            <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="rfsa.actioner?.name || '—'"></div>
+                                                            <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500" x-text="rfsa.actioner?.company_name || ''"></div>
+                                                            <div class="mt-2 flex flex-col text-xs" x-show="rfsa.actioned_at">
+                                                                <span class="font-medium text-emerald-700 dark:text-emerald-300" x-text="formatDateOnly(rfsa.actioned_at)"></span>
+                                                                <span class="text-zinc-500 dark:text-zinc-400" x-text="formatTimeOnly(rfsa.actioned_at)"></span>
+                                                            </div>
+                                                            <span x-show="!rfsa.actioned_at" class="mt-2 inline-flex w-fit items-center rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-600 dark:bg-red-950/40 dark:text-red-300">{{ __('Pending') }}</span>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <div class="flex flex-col items-end gap-2">
+                                                            <template x-if="rfsa.can_view_attachment">
+                                                                <div x-data="{ attachable: rfsa, attachable_type: 'rfsa' }">
+                                                                    @include('includes.attachments-list')
+                                                                </div>
+                                                            </template>
+                                                            <div class="flex gap-1 justify-end items-center">
+                                                                @include('includes.submittal-row-actions', ['record' => 'rfsa', 'onRevise' => 'showRevisionFormModal(rfsa)', 'onEdit' => 'showEditFormModal(rfsa)', 'onDelete' => 'deleteRfsa(rfsa)', 'deleting' => 'deleting === rfsa.id'])
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        @elseif($activeType === 'mir')
+                                            <template x-if="mirs.length === 0"><tr><td colspan="6" class="text-center text-gray-400 py-8">{{ __('No MIRs found.') }}</td></tr></template>
+                                            <template x-for="mir in mirs" :key="mir.id + getLastUpdatedAttachment(mir)">
+                                                <tr>
+                                                    <td class="whitespace-nowrap" x-text="mir.mir_number"></td>
+                                                    <td x-text="mir.revision"></td>
+                                                    <td class="whitespace-nowrap" x-text="formatDate(mir.date)"></td>
+                                                    <td class="align-top">
+                                                        <div class="min-w-44 py-1">
+                                                            <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="mir.creator?.name || '—'"></div>
+                                                            <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500" x-text="mir.creator?.company_name || ''"></div>
+                                                            <div class="mt-2 flex flex-col text-xs text-zinc-500 dark:text-zinc-400">
+                                                                <span class="font-medium text-zinc-600 dark:text-zinc-300" x-text="formatDateOnly(mir.created_at)"></span>
+                                                                <span x-text="formatTimeOnly(mir.created_at)"></span>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td class="align-top">
+                                                        <div class="min-w-44 py-1">
+                                                            <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="mir.actioner?.name || '—'"></div>
+                                                            <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500" x-text="mir.actioner?.company_name || ''"></div>
+                                                            <div class="mt-2 flex flex-col text-xs" x-show="mir.actioned_at">
+                                                                <span class="font-medium text-emerald-700 dark:text-emerald-300" x-text="formatDateOnly(mir.actioned_at)"></span>
+                                                                <span class="text-zinc-500 dark:text-zinc-400" x-text="formatTimeOnly(mir.actioned_at)"></span>
+                                                            </div>
+                                                            <span x-show="!mir.actioned_at" class="mt-2 inline-flex w-fit items-center rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-600 dark:bg-red-950/40 dark:text-red-300">{{ __('Pending') }}</span>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <div class="flex flex-col items-end gap-2">
+                                                            <template x-if="mir.can_view_attachment">
+                                                                <div x-data="{ attachable: mir, attachable_type: 'mir' }">
+                                                                    @include('includes.attachments-list')
+                                                                </div>
+                                                            </template>
+                                                            <div class="flex gap-1 justify-end items-center">
+                                                                @include('includes.submittal-row-actions', ['record' => 'mir', 'onRevise' => 'showRevisionFormModal(mir)', 'onEdit' => 'showEditFormModal(mir)', 'onDelete' => 'deleteMir(mir)', 'deleting' => 'deleting === mir.id'])
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        @endif
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <flux:button
+                                variant="outline"
+                                @click="loadMore"
+                                x-bind:disabled="current_page === last_page"
+                                x-show="current_page < last_page"
+                            >
+                                {{ __('Load More') }}
+                            </flux:button>
+                        </div>
+                    </div>
+                </div>
+            @endif
+        </div>
+    </div>
+
+    @include('modals.attachment-form')
+
+</x-layouts.app>

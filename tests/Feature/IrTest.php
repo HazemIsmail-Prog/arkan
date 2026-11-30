@@ -1,8 +1,8 @@
 <?php
 
 use App\Models\Company;
-use App\Models\Ir;
 use App\Models\Permission;
+use App\Models\Submittal;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Storage;
@@ -56,6 +56,11 @@ function irPayload(array $overrides = []): array
     ], $overrides);
 }
 
+function irRecord(string $number = '006', string $revision = '00'): Submittal
+{
+    return Submittal::query()->where('type', 'ir')->where('number', $number)->where('revision', $revision)->firstOrFail();
+}
+
 test('guests are redirected from the ir page', function () {
     $this->get('/submittals')->assertRedirect('/login');
 });
@@ -68,7 +73,7 @@ test('users without ir permission cannot view the ir json list', function () {
 
 test('users with ir permission can view the submittals page', function () {
     $this->actingAs(createIrUser(['entry_submittals']))
-        ->get('/submittals')
+        ->get('/ir')
         ->assertOk()
         ->assertSee('Submittals')
         ->assertSee('IR')
@@ -77,13 +82,13 @@ test('users with ir permission can view the submittals page', function () {
 
 test('the ir action form is gated by action permission', function () {
     $this->actingAs(createIrUser(['entry_submittals']))
-        ->get('/submittals')
+        ->get('/ir')
         ->assertOk()
         ->assertDontSee('ir-action-modal')
         ->assertSee('window.canTakeSubmittalsAction = false', false);
 
     $this->actingAs(createIrUser(['entry_submittals', 'action_submittals']))
-        ->get('/submittals')
+        ->get('/ir')
         ->assertOk()
         ->assertSee('ir-action-modal')
         ->assertSee('window.canTakeSubmittalsAction = true', false);
@@ -91,23 +96,24 @@ test('the ir action form is gated by action permission', function () {
 
 test('the ir approval selector is shown to approvers', function () {
     $this->actingAs(createIrUser(['entry_submittals', 'action_submittals']))
-        ->get('/submittals')
+        ->get('/ir')
         ->assertOk()
         ->assertSee('Select approval');
 });
 
 test('new ir forms default to the next ir number', function () {
-    Ir::create([
-        'ir_number' => '001',
+    Submittal::create([
+        'type' => 'ir',
+        'number' => '001',
         'revision' => '00',
         'date' => '2026-04-14',
-        'project_title' => 'Test Project',
+        'template_data' => submittalTemplateValues('ir'),
     ]);
 
     $this->actingAs(createIrUser(['entry_submittals']))
-        ->get('/submittals')
+        ->get('/ir')
         ->assertOk()
-        ->assertSee('window.irNextNumber = "002"', false);
+        ->assertSee('window.submittalNextNumbers = {"ir":"002"}', false);
 });
 
 test('ir validation errors include the invalid fields', function () {
@@ -144,7 +150,7 @@ test('an approver can set the ir approval', function () {
         ->assertCreated();
 
     expect($response->json('approval'))->toBe('approved_as_noted')
-        ->and(Ir::firstOrFail()->approval)->toBe('approved_as_noted');
+        ->and(irRecord()->approval)->toBe('approved_as_noted');
 });
 
 test('a user without approve_ir cannot set the ir approval', function () {
@@ -156,7 +162,7 @@ test('a user without approve_ir cannot set the ir approval', function () {
         ->assertCreated();
 
     expect($response->json('approval'))->toBeNull()
-        ->and(Ir::firstOrFail()->approval)->toBeNull();
+        ->and(irRecord()->approval)->toBeNull();
 });
 
 test('an ir can be created with a generated pdf attachment', function () {
@@ -165,10 +171,10 @@ test('an ir can be created with a generated pdf attachment', function () {
 
     $response = $this->actingAs($user)->postJson('/ir', irPayload())->assertCreated();
 
-    $ir = Ir::firstOrFail();
+    $ir = irRecord();
     expect($response->json('ir_number'))->toBe('006');
 
-    $attachment = $ir->attachments()->where('is_generated', true)->firstOrFail();
+    $attachment = $ir->attachments()->sole();
     Storage::disk('s3')->assertExists($attachment->path);
     expect($attachment->path)->toBe('attachments/ir/IR-006-Rev-00.pdf')
         ->and($attachment->description_en)->toBe('IR-006-Rev-00')
@@ -181,18 +187,18 @@ test('updating an ir regenerates the pdf without creating duplicate generated at
     $user = createIrUser(['entry_submittals']);
 
     $this->actingAs($user)->postJson('/ir', irPayload())->assertCreated();
-    $ir = Ir::firstOrFail();
-    $oldPath = $ir->attachments()->where('is_generated', true)->firstOrFail()->path;
+    $ir = irRecord();
+    $oldPath = $ir->attachments()->sole()->path;
 
     $this->actingAs($user)->putJson("/ir/{$ir->id}", irPayload([
         'revision' => '01',
         'description' => 'Revised inspection',
     ]))->assertOk();
 
-    expect($ir->attachments()->where('is_generated', true)->count())->toBe(1)
+    expect($ir->attachments()->count())->toBe(1)
         ->and($ir->fresh()->revision)->toBe('01');
 
-    $generatedAttachment = $ir->attachments()->where('is_generated', true)->firstOrFail();
+    $generatedAttachment = $ir->attachments()->sole();
     $newPath = $generatedAttachment->path;
     expect($oldPath)->toBe('attachments/ir/IR-006-Rev-00.pdf')
         ->and($newPath)->toBe('attachments/ir/IR-006-Rev-01.pdf')
@@ -207,12 +213,12 @@ test('deleting an ir removes its attachments from storage', function () {
     $user = createIrUser(['entry_submittals', 'delete_submittals']);
 
     $this->actingAs($user)->postJson('/ir', irPayload())->assertCreated();
-    $ir = Ir::firstOrFail();
+    $ir = irRecord();
     $path = $ir->attachments()->firstOrFail()->path;
 
     $this->actingAs($user)->deleteJson("/ir/{$ir->id}")->assertNoContent();
 
-    expect(Ir::count())->toBe(0);
+    expect(Submittal::query()->where('type', 'ir')->count())->toBe(0);
     Storage::disk('s3')->assertMissing($path);
 });
 
@@ -222,7 +228,7 @@ test('the ir index shows who created and who actioned the record', function () {
     $approver = createIrUser(['entry_submittals', 'action_submittals']);
 
     $this->actingAs($creator)->postJson('/ir', irPayload())->assertCreated();
-    $ir = Ir::firstOrFail();
+    $ir = irRecord();
 
     expect($ir->created_by)->toBe($creator->id)
         ->and($ir->actioned_by)->toBeNull();
@@ -249,7 +255,7 @@ test('the ir action endpoint validates only the action fields', function () {
     $user = createIrUser(['entry_submittals', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/ir', irPayload(['approval' => null]))->assertCreated();
-    $ir = Ir::firstOrFail();
+    $ir = irRecord();
 
     $response = $this->actingAs($user)
         ->putJson("/ir/{$ir->id}/action", ['approval' => 'approved'])
@@ -261,7 +267,7 @@ test('the ir action endpoint validates only the action fields', function () {
         ->and($ir->actioned_at)->not->toBeNull()
         ->and($response->json('actioner.name'))->toBe($user->name);
 
-    $attachment = $ir->attachments()->where('is_generated', true)->firstOrFail();
+    $attachment = $ir->attachments()->sole();
     expect($attachment->path)->toBe('attachments/ir/IR-006-Rev-00.pdf');
 });
 
@@ -270,7 +276,7 @@ test('a user without approve_ir cannot use the ir action endpoint', function () 
     $user = createIrUser(['entry_submittals']);
 
     $this->actingAs($user)->postJson('/ir', irPayload())->assertCreated();
-    $ir = Ir::firstOrFail();
+    $ir = irRecord();
 
     $this->actingAs($user)
         ->putJson("/ir/{$ir->id}/action", ['approval' => 'approved'])
@@ -285,7 +291,7 @@ test('an actioned ir cannot be edited through the data-entry endpoint', function
     $user = createIrUser(['entry_submittals', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/ir', irPayload(['approval' => null]))->assertCreated();
-    $ir = Ir::firstOrFail();
+    $ir = irRecord();
 
     $actionResponse = $this->actingAs($user)
         ->putJson("/ir/{$ir->id}/action", ['approval' => 'approved'])

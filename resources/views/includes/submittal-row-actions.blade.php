@@ -19,9 +19,23 @@
                     type="button"
                     class="submittal-icon-button text-green-500 dark:text-green-300"
                     aria-label="{{ __('Create Revision') }}"
-                    x-on:click="showRevisionFormModal({{ $record }})"
+                    x-on:click="{{ $onRevise ?? 'showRevisionFormModal('.$record.')' }}"
                 >
                     <flux:icon.arrow-path-rounded-square class="size-4" />
+                </button>
+            </flux:tooltip>
+        </template>
+
+        <template x-if="{{ $record }}.can_regenerate">
+            <flux:tooltip :content="__('Regenerate PDF')" position="top">
+                <button
+                    type="button"
+                    class="submittal-icon-button text-amber-500 dark:text-amber-300"
+                    aria-label="{{ __('Regenerate PDF') }}"
+                    x-on:click="regenerateSubmittal({{ $record }})"
+                    x-bind:class="{ 'opacity-50 pointer-events-none': regenerating === {{ $record }}.id }"
+                >
+                    <flux:icon.document-arrow-down class="size-4" />
                 </button>
             </flux:tooltip>
         </template>
@@ -33,7 +47,7 @@
                 type="button"
                 class="submittal-icon-button text-blue-500 dark:text-blue-300"
                 aria-label="{{ __('Edit') }}"
-                x-on:click="showEditFormModal({{ $record }})"
+                x-on:click="{{ $onEdit ?? 'showEditFormModal('.$record.')' }}"
             >
                 <flux:icon.pencil-square class="size-4" />
             </button>
@@ -46,8 +60,8 @@
                 type="button"
                 class="submittal-icon-button text-red-500 dark:text-red-300"
                 aria-label="{{ __('Delete') }}"
-                x-on:click="{{ $deleteMethod }}({{ $record }})"
-                x-bind:class="{ 'opacity-50 pointer-events-none': deleting === {{ $record }}.id }"
+                x-on:click="{{ $onDelete ?? '' }}"
+                x-bind:class="{ 'opacity-50 pointer-events-none': {{ $deleting ?? 'false' }} }"
             >
                 <flux:icon.trash class="size-4" />
             </button>

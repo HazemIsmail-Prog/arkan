@@ -2,7 +2,7 @@
 
 use App\Models\Company;
 use App\Models\Permission;
-use App\Models\Tr;
+use App\Models\Submittal;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Storage;
@@ -56,25 +56,28 @@ function trPayload(array $overrides = []): array
     ], $overrides);
 }
 
+function trRecord(string $number = '006', string $revision = '00'): Submittal
+{
+    return Submittal::query()->where('type', 'tr')->where('number', $number)->where('revision', $revision)->firstOrFail();
+}
+
 test('guests are redirected from the submittals page', function () {
     $this->get('/submittals')->assertRedirect('/login');
 });
 
-test('legacy submittal page urls redirect to submittals', function () {
+test('submittals index redirects to the default submittal page', function () {
     $user = createTrUser(['entry_submittals']);
 
-    foreach (['tr', 'ir', 'rfssa', 'rfsa', 'mir'] as $type) {
-        $this->actingAs($user)->get('/'.$type)->assertRedirect('/submittals');
-    }
+    $this->actingAs($user)->get('/submittals')->assertRedirect('/tr');
 });
 
 test('users without submittal permission cannot view the submittals page', function () {
-    $this->actingAs(User::factory()->create(['company_id' => createTrCompany()->id]))->get('/submittals')->assertForbidden();
+    $this->actingAs(User::factory()->create(['company_id' => createTrCompany()->id]))->get('/tr')->assertForbidden();
 });
 
 test('users with submittal permission can view the submittals page', function () {
     $this->actingAs(createTrUser(['entry_submittals']))
-        ->get('/submittals')
+        ->get('/tr')
         ->assertOk()
         ->assertSee('Submittals')
         ->assertSee('TR')
@@ -85,13 +88,13 @@ test('users with submittal permission can view the submittals page', function ()
 
 test('the tr action form is gated by action permission', function () {
     $this->actingAs(createTrUser(['entry_submittals']))
-        ->get('/submittals')
+        ->get('/tr')
         ->assertOk()
         ->assertDontSee('tr-action-modal')
         ->assertSee('window.canTakeSubmittalsAction = false', false);
 
     $this->actingAs(createTrUser(['entry_submittals', 'action_submittals']))
-        ->get('/submittals')
+        ->get('/tr')
         ->assertOk()
         ->assertSee('tr-action-modal')
         ->assertSee('window.canTakeSubmittalsAction = true', false);
@@ -103,7 +106,7 @@ test('granular submittal permissions control record and attachment flags', funct
 
     $this->actingAs($creator)->postJson('/tr', trPayload())->assertCreated();
 
-    $tr = Tr::firstOrFail();
+    $tr = trRecord();
     $cases = [
         ['view_all_submittals', [
             'can_update' => false,
@@ -188,7 +191,7 @@ test('a superseded tr revision cannot be used as a revision source', function ()
         'revision' => '00',
     ]))->assertCreated();
 
-    $superseded = Tr::where('revision', '00')->firstOrFail();
+    $superseded = trRecord('001', '00');
 
     $this->actingAs($user)->postJson('/tr', trPayload([
         'tr_number' => '001',
@@ -201,7 +204,7 @@ test('a superseded tr revision cannot be used as a revision source', function ()
         'revision_source_id' => $superseded->id,
     ]))->assertUnprocessable();
 
-    expect(Tr::where('tr_number', '001')->count())->toBe(2);
+    expect(Submittal::query()->where('type', 'tr')->where('number', '001')->count())->toBe(2);
 });
 
 test('the latest tr revision can create the next revision', function () {
@@ -213,7 +216,7 @@ test('the latest tr revision can create the next revision', function () {
         'revision' => '00',
     ]))->assertCreated();
 
-    $latest = Tr::where('revision', '00')->firstOrFail();
+    $latest = trRecord('001', '00');
 
     $this->actingAs($user)->postJson('/tr', trPayload([
         'tr_number' => '001',
@@ -221,22 +224,23 @@ test('the latest tr revision can create the next revision', function () {
         'revision_source_id' => $latest->id,
     ]))->assertCreated();
 
-    expect(Tr::where('tr_number', '001')->count())->toBe(2)
-        ->and(Tr::where('revision', '01')->firstOrFail()->can_revise)->toBeTrue();
+    expect(Submittal::query()->where('type', 'tr')->where('number', '001')->count())->toBe(2)
+        ->and(trRecord('001', '01')->can_revise)->toBeTrue();
 });
 
 test('new tr forms default to the next tr number and current date', function () {
-    Tr::create([
-        'tr_number' => '001',
+    Submittal::create([
+        'type' => 'tr',
+        'number' => '001',
         'revision' => '00',
         'date' => '2026-04-14',
-        'project_title' => 'Test Project',
+        'template_data' => submittalTemplateValues('tr'),
     ]);
 
     $this->actingAs(createTrUser(['entry_submittals']))
-        ->get('/submittals')
+        ->get('/tr')
         ->assertOk()
-        ->assertSee('window.trNextNumber = "002"', false)
+        ->assertSee('window.submittalNextNumbers = {"tr":"002"}', false)
         ->assertSee('window.trCurrentDate = "'.now()->toDateString().'"', false);
 });
 
@@ -275,10 +279,10 @@ test('a tr can be created with items and a generated pdf attachment', function (
 
     $response = $this->actingAs($user)->postJson('/tr', trPayload())->assertCreated();
 
-    $tr = Tr::firstOrFail();
-    expect($tr->items()->count())->toBe(1)
-        ->and($tr->items()->firstOrFail()->type)->toBe('SD')
-        ->and($tr->items()->firstOrFail()->submitted_for)->toBe('1')
+    $tr = trRecord();
+    expect(count($tr->items))->toBe(1)
+        ->and($tr->items[0]['type'])->toBe('SD')
+        ->and($tr->items[0]['submitted_for'])->toBe('1')
         ->and($response->json('items.0.type'))->toBe('SD')
         ->and($response->json('items.0.submitted_for'))->toBe('1')
         ->and($response->json('tr_number'))->toBe('006');
@@ -289,7 +293,7 @@ test('a tr can be created with items and a generated pdf attachment', function (
     $this->actingAs($user)->getJson('/tr')->assertOk()
         ->assertJsonPath('data.0.attachments.0.description', 'TR-006-Rev-00');
 
-    $attachment = $tr->attachments()->where('is_generated', true)->firstOrFail();
+    $attachment = $tr->attachments()->sole();
     Storage::disk('s3')->assertExists($attachment->path);
     expect($attachment->path)->toBe('attachments/tr/TR-006-Rev-00.pdf')
         ->and($attachment->description_en)->toBe('TR-006-Rev-00')
@@ -302,8 +306,8 @@ test('updating a tr regenerates the pdf without creating duplicate generated att
     $user = createTrUser(['entry_submittals']);
 
     $this->actingAs($user)->postJson('/tr', trPayload())->assertCreated();
-    $tr = Tr::firstOrFail();
-    $oldPath = $tr->attachments()->where('is_generated', true)->firstOrFail()->path;
+    $tr = trRecord();
+    $oldPath = $tr->attachments()->sole()->path;
 
     $this->actingAs($user)->putJson("/tr/{$tr->id}", trPayload([
         'revision' => '01',
@@ -320,12 +324,12 @@ test('updating a tr regenerates the pdf without creating duplicate generated att
         ],
     ]))->assertOk();
 
-    expect($tr->attachments()->where('is_generated', true)->count())->toBe(1)
+    expect($tr->attachments()->count())->toBe(1)
         ->and($tr->fresh()->revision)->toBe('01')
-        ->and($tr->fresh()->items()->firstOrFail()->type)->toBe('SD')
-        ->and($tr->fresh()->items()->firstOrFail()->submitted_for)->toBe('2');
+        ->and($tr->fresh()->items[0]['type'])->toBe('SD')
+        ->and($tr->fresh()->items[0]['submitted_for'])->toBe('2');
 
-    $generatedAttachment = $tr->attachments()->where('is_generated', true)->firstOrFail();
+    $generatedAttachment = $tr->attachments()->sole();
     $newPath = $generatedAttachment->path;
     expect($oldPath)->toBe('attachments/tr/TR-006-Rev-00.pdf')
         ->and($newPath)->toBe('attachments/tr/TR-006-Rev-01.pdf')
@@ -354,12 +358,12 @@ test('deleting a tr removes its attachments from storage', function () {
     $user = createTrUser(['entry_submittals', 'delete_submittals']);
 
     $this->actingAs($user)->postJson('/tr', trPayload())->assertCreated();
-    $tr = Tr::firstOrFail();
+    $tr = trRecord();
     $path = $tr->attachments()->firstOrFail()->path;
 
     $this->actingAs($user)->deleteJson("/tr/{$tr->id}")->assertNoContent();
 
-    expect(Tr::count())->toBe(0);
+    expect(Submittal::query()->where('type', 'tr')->count())->toBe(0);
     Storage::disk('s3')->assertMissing($path);
 });
 
@@ -369,7 +373,7 @@ test('the tr index shows who created and who actioned the record', function () {
     $approver = createTrUser(['entry_submittals', 'action_submittals']);
 
     $this->actingAs($creator)->postJson('/tr', trPayload())->assertCreated();
-    $tr = Tr::firstOrFail();
+    $tr = trRecord();
 
     expect($tr->created_by)->toBe($creator->id)
         ->and($tr->actioned_by)->toBeNull();
@@ -396,7 +400,7 @@ test('a user without approve_tr cannot action a tr', function () {
     $user = createTrUser(['entry_submittals']);
 
     $this->actingAs($user)->postJson('/tr', trPayload())->assertCreated();
-    $tr = Tr::firstOrFail();
+    $tr = trRecord();
 
     $this->actingAs($user)->putJson("/tr/{$tr->id}", trPayload([
         'engineer_approval_comments' => 'Unauthorised approval',
@@ -415,7 +419,7 @@ test('the tr action endpoint actions a record without the data-entry fields', fu
     $this->actingAs($user)->postJson('/tr', trPayload([
         'engineer_approval_comments' => '',
     ]))->assertCreated();
-    $tr = Tr::firstOrFail();
+    $tr = trRecord();
     expect($tr->actioned_by)->toBeNull();
 
     $response = $this->actingAs($user)
@@ -426,10 +430,10 @@ test('the tr action endpoint actions a record without the data-entry fields', fu
     expect($tr->engineer_approval_comments)->toBe('Approved by engineer')
         ->and($tr->actioned_by)->toBe($user->id)
         ->and($tr->actioned_at)->not->toBeNull()
-        ->and($tr->items()->count())->toBe(1)
+        ->and(count($tr->items))->toBe(1)
         ->and($response->json('actioner.name'))->toBe($user->name);
 
-    $attachment = $tr->attachments()->where('is_generated', true)->firstOrFail();
+    $attachment = $tr->attachments()->sole();
     expect($attachment->path)->toBe('attachments/tr/TR-006-Rev-00.pdf');
 });
 
@@ -440,7 +444,7 @@ test('a data-entry update by an approver does not take action', function () {
     $this->actingAs($user)->postJson('/tr', trPayload([
         'engineer_approval_comments' => '',
     ]))->assertCreated();
-    $tr = Tr::firstOrFail();
+    $tr = trRecord();
 
     $payload = trPayload();
     unset($payload['engineer_approval_comments']);
@@ -457,7 +461,7 @@ test('a user without approve_tr cannot use the tr action endpoint', function () 
     $user = createTrUser(['entry_submittals']);
 
     $this->actingAs($user)->postJson('/tr', trPayload())->assertCreated();
-    $tr = Tr::firstOrFail();
+    $tr = trRecord();
 
     $this->actingAs($user)
         ->putJson("/tr/{$tr->id}/action", ['engineer_approval_comments' => 'Unauthorised'])
@@ -478,23 +482,23 @@ test('an approver can set the action of each saved tr item', function () {
     ];
 
     $this->actingAs($creator)->postJson('/tr', trPayload(['items' => $items]))->assertCreated();
-    $tr = Tr::firstOrFail();
-    $saved = $tr->items()->orderBy('sort_order')->get();
+    $tr = trRecord();
+    $saved = $tr->items;
 
-    expect($saved->pluck('type')->all())->toBe(['SD', 'TS'])
-        ->and($saved->pluck('submitted_for')->all())->toBe(['1', '2'])
-        ->and($saved->pluck('action')->all())->toBe([null, null]);
+    expect(collect($saved)->pluck('type')->all())->toBe(['SD', 'TS'])
+        ->and(collect($saved)->pluck('submitted_for')->all())->toBe(['1', '2'])
+        ->and(collect($saved)->pluck('action')->all())->toBe([null, null]);
 
     $response = $this->actingAs($approver)->putJson("/tr/{$tr->id}/action", [
         'engineer_approval_comments' => 'Reviewed',
         'items' => [
-            ['id' => $saved[0]->id, 'action' => 'A'],
-            ['id' => $saved[1]->id, 'action' => 'C'],
+            ['id' => $saved[0]['id'], 'action' => 'A'],
+            ['id' => $saved[1]['id'], 'action' => 'C'],
         ],
     ])->assertOk();
 
     $fresh = $tr->fresh();
-    expect($fresh->items()->orderBy('sort_order')->get()->pluck('action')->all())->toBe(['A', 'C'])
+    expect(collect($fresh->items)->pluck('action')->all())->toBe(['A', 'C'])
         ->and($fresh->actioned_by)->toBe($approver->id)
         ->and($fresh->actioned_at)->not->toBeNull()
         ->and($response->json('items.0.action'))->toBe('A');
@@ -506,24 +510,24 @@ test('an actioned tr cannot be edited through the data-entry endpoint', function
     $approver = createTrUser(['entry_submittals', 'action_submittals']);
 
     $this->actingAs($creator)->postJson('/tr', trPayload())->assertCreated();
-    $tr = Tr::firstOrFail();
-    $item = $tr->items()->firstOrFail();
+    $tr = trRecord();
+    $item = $tr->items[0];
 
     $actionResponse = $this->actingAs($approver)->putJson("/tr/{$tr->id}/action", [
         'engineer_approval_comments' => 'Approved by engineer',
-        'items' => [['id' => $item->id, 'action' => 'B']],
+        'items' => [['id' => $item['id'], 'action' => 'B']],
     ])->assertOk();
 
     expect($actionResponse->json('can_action'))->toBeFalse();
 
     $this->actingAs($approver)->putJson("/tr/{$tr->id}/action", [
         'engineer_approval_comments' => 'Changed again',
-        'items' => [['id' => $item->id, 'action' => 'A']],
+        'items' => [['id' => $item['id'], 'action' => 'A']],
     ])->assertUnprocessable();
 
     $payload = trPayload([
         'items' => [[
-            'id' => $item->id,
+            'id' => $item['id'],
             'qty' => '2',
             'reference' => 'DWG-01',
             'item_seq' => '1',
@@ -537,8 +541,8 @@ test('an actioned tr cannot be edited through the data-entry endpoint', function
     $this->actingAs($creator)->putJson("/tr/{$tr->id}", $payload)->assertUnprocessable();
 
     $fresh = $tr->fresh();
-    expect($fresh->items()->firstOrFail()->action)->toBe('B')
-        ->and($fresh->items()->firstOrFail()->description)->toBe($item->description)
+    expect($fresh->items[0]['action'])->toBe('B')
+        ->and($fresh->items[0]['description'])->toBe($item['description'])
         ->and($fresh->engineer_approval_comments)->toBe('Approved by engineer')
         ->and($fresh->actioned_by)->toBe($approver->id);
 });
@@ -550,13 +554,13 @@ test('the tr action endpoint rejects items from another tr', function () {
     $this->actingAs($user)->postJson('/tr', trPayload(['tr_number' => '001']))->assertCreated();
     $this->actingAs($user)->postJson('/tr', trPayload(['tr_number' => '002']))->assertCreated();
 
-    $tr = Tr::where('tr_number', '001')->firstOrFail();
-    $foreignItem = Tr::where('tr_number', '002')->firstOrFail()->items()->firstOrFail();
+    $tr = trRecord('001');
+    $foreignItem = trRecord('002')->items[0];
 
     $this->actingAs($user)
         ->putJson("/tr/{$tr->id}/action", [
             'engineer_approval_comments' => 'Reviewed',
-            'items' => [['id' => $foreignItem->id, 'action' => 'A']],
+            'items' => [['id' => $foreignItem['id'], 'action' => 'A']],
         ])
         ->assertStatus(422);
 

@@ -78,6 +78,7 @@ Route::middleware(['auth', 'language'])->group(function () {
 
     Route::controller(SubmittalController::class)->group(function () {
         Route::get('submittals', 'index')->name('submittals.index');
+        Route::get('submittals/counts', 'counts')->name('submittals.counts');
     });
 
     // Generated submittal documents: one controller, one route set per registry entry.
@@ -88,6 +89,7 @@ Route::middleware(['auth', 'language'])->group(function () {
             Route::post($type, 'store')->name($type.'.store');
             Route::put($type.'/{record}', 'update')->name($type.'.update');
             Route::put($type.'/{record}/action', 'action')->name($type.'.action');
+            Route::post($type.'/{record}/regenerate', 'regenerate')->name($type.'.regenerate');
             Route::delete($type.'/{record}', 'destroy')->name($type.'.destroy');
         });
     }

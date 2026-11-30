@@ -36,7 +36,25 @@
                         <flux:navlist.item icon="users" :href="route('equipment.index')" :current="request()->routeIs('equipment.index')" wire:navigate>{{ __('Equipment') }}</flux:navlist.item>
                     @endif
                     @if(collect(\App\Support\SubmittalPermission::viewScopes())->contains(fn ($permission) => auth()->user()->hasPermissionTo($permission)))
-                        <flux:navlist.item icon="folder-open" :href="route('submittals.index')" :current="request()->routeIs('submittals.*') || request()->routeIs('tr.*') || request()->routeIs('ir.*') || request()->routeIs('rfssa.*') || request()->routeIs('rfsa.*') || request()->routeIs('mir.*')" wire:navigate>{{ __('Submittals') }}</flux:navlist.item>
+                        @php($unactionedSubmittalsCount = \App\Models\Submittal::whereNull('actioned_at')->count())
+                        <flux:navlist.item
+                            icon="folder-open"
+                            :href="route('submittals.index')"
+                            :current="request()->routeIs('submittals.*') || request()->routeIs('tr.*') || request()->routeIs('ir.*') || request()->routeIs('rfssa.*') || request()->routeIs('rfsa.*') || request()->routeIs('mir.*')"
+                            wire:navigate
+                            x-data="{ count: {{ $unactionedSubmittalsCount }} }"
+                            x-on:submittal-counts-updated.window="count = $event.detail.total"
+                        >
+                            <span class="flex w-full items-center justify-between gap-2">
+                                <span>{{ __('Submittals') }}</span>
+                                <span
+                                    x-show="count > 0"
+                                    x-cloak
+                                    class="inline-flex min-w-5 items-center justify-center rounded-full bg-red-100 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-red-700 dark:bg-red-900/40 dark:text-red-200"
+                                    x-text="count"
+                                ></span>
+                            </span>
+                        </flux:navlist.item>
                     @endif
                     @if(auth()->user()->hasPermissionTo('update_setting'))
                         <flux:navlist.item icon="users" :href="route('project-settings.edit')" :current="request()->routeIs('project-settings.edit')" wire:navigate>{{ __('Project Settings') }}</flux:navlist.item>

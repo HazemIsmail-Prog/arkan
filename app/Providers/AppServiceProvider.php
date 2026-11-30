@@ -2,11 +2,12 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use App\Models\Document;
 use App\Models\Setting;
+use App\Models\Submittal;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -32,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
         Relation::enforceMorphMap(array_merge([
             'document' => Document::class,
             'setting' => Setting::class,
+            'submittal' => Submittal::class,
         ], $submittalTypes));
     }
 }

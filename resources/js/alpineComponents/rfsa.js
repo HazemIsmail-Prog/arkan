@@ -1,7 +1,8 @@
 document.addEventListener('alpine:init', () => {
     Alpine.data('rfsaComponent', () => ({
         rfsas: [],
-        nextRfsaNumber: window.rfsaNextNumber || '',
+        unactionedCount: window.submittalUnactionedCounts?.rfsa ?? 0,
+        nextRfsaNumber: window.submittalNextNumbers?.rfsa || '',
         current_page: 1,
         last_page: 1,
         per_page: 100,
@@ -9,6 +10,7 @@ document.addEventListener('alpine:init', () => {
         form: {},
         submitting: false,
         deleting: null,
+        regenerating: null,
         filters: {},
         error: null,
         formErrors: {},
@@ -27,6 +29,7 @@ document.addEventListener('alpine:init', () => {
                 rfsa_number: '',
                 revision: '',
                 date: '',
+                unactioned_only: false,
                 sort: 'id',
                 sort_direction: 'desc',
             };
@@ -114,6 +117,9 @@ document.addEventListener('alpine:init', () => {
                     this.last_page = response.data.last_page;
                     this.per_page = response.data.per_page;
                     this.total = response.data.total;
+                    if (response.data.unactioned_count !== undefined) {
+                        this.unactionedCount = response.data.unactioned_count;
+                    }
                 })
                 .catch(error => {
                     this.error = error.response?.data?.error || 'Unable to load RFSAs.';
@@ -160,6 +166,15 @@ document.addEventListener('alpine:init', () => {
         },
 
         submitForm() {
+            const errors = window.validateSubmittalForm(this.form, 'rfsa');
+
+            if (Object.keys(errors).length > 0) {
+                this.formErrors = errors;
+                this.error = null;
+
+                return;
+            }
+
             if (this.form.id) {
                 this.updateRfsa();
             } else {
@@ -182,6 +197,10 @@ document.addEventListener('alpine:init', () => {
                 .then(response => {
                     this.rfsas.unshift(response.data);
                     this.total++;
+                    if (typeof this.unactionedCount === 'number') {
+                        this.unactionedCount++;
+                    }
+                    window.refreshSubmittalCounts?.();
                     this.advanceNextRfsaNumber(response.data.rfsa_number);
                     Flux.modal('rfsa-form-modal').close();
                 })
@@ -210,6 +229,31 @@ document.addEventListener('alpine:init', () => {
                 .finally(() => {
                     this.submitting = false;
                 });
+        },
+
+        regenerateSubmittal(record) {
+            if (!confirm('Regenerate the PDF for this RFSA? The generated attachment will be replaced.')) {
+                return;
+            }
+
+            this.regenerating = record.id;
+            this.error = null;
+
+            axios.post(`/rfsa/${record.id}/regenerate`)
+                .then((response) => {
+                    this.replaceRecord(response.data);
+                })
+                .catch((error) => {
+                    console.error('Error:', error);
+                    this.error = error.response?.data?.error || 'Unable to regenerate RFSA PDF.';
+                })
+                .finally(() => {
+                    this.regenerating = null;
+                });
+        },
+
+        replaceRecord(record) {
+            this.rfsas = this.rfsas.map((item) => item.id === record.id ? record : item);
         },
 
         deleteRfsa(rfsa) {
@@ -270,29 +314,31 @@ document.addEventListener('alpine:init', () => {
         },
 
         patchAttachment(attachment, action) {
-            if (attachment.attachable_type !== 'rfsa') {
+            if (String(attachment.attachable_type) !== 'rfsa') {
                 return;
             }
-            const index = this.rfsas.findIndex(rfsa => rfsa.id === parseInt(attachment.attachable_id));
+
+            const attachableId = parseInt(attachment.attachable_id);
+            const index = this.rfsas.findIndex(rfsa => rfsa.id === attachableId);
+
             if (index === -1) {
                 return;
             }
-            if (!this.rfsas[index].attachments) {
-                this.rfsas[index].attachments = [];
-            }
-            const attachmentIndex = this.rfsas[index].attachments.findIndex(item => item.id === attachment.id);
+
+            const record = { ...this.rfsas[index] };
+            const attachments = [...(record.attachments || [])];
+            const attachmentIndex = attachments.findIndex(item => item.id === attachment.id);
 
             if (action === 'deleted') {
-                if (attachmentIndex !== -1) {
-                    this.rfsas[index].attachments.splice(attachmentIndex, 1);
-                }
-                return;
-            }
-            if (attachmentIndex !== -1) {
-                this.rfsas[index].attachments[attachmentIndex] = attachment;
+                record.attachments = attachments.filter(item => item.id !== attachment.id);
+            } else if (attachmentIndex !== -1) {
+                attachments[attachmentIndex] = attachment;
+                record.attachments = attachments;
             } else {
-                this.rfsas[index].attachments.push(attachment);
+                record.attachments = [...attachments, attachment];
             }
+
+            this.rfsas.splice(index, 1, record);
         },
     }))
 });

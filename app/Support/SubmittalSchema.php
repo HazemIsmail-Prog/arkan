@@ -1,0 +1,430 @@
+<?php
+
+namespace App\Support;
+
+use App\Enums\SubmittalFieldContext;
+use App\Enums\SubmittalInputType;
+use App\Enums\SubmittalStorageKind;
+use App\Models\Submittal;
+
+/**
+ * Reads the canonical per-type schema and derives everything the app needs:
+ * validation rules, frontend metadata, storage mapping and PDF geometry.
+ */
+final class SubmittalSchema
+{
+    public function schema(string $type): array
+    {
+        return config('submittal-schemas.'.$type, []);
+    }
+
+    public function meta(string $type): array
+    {
+        return $this->schema($type)['meta'] ?? [];
+    }
+
+    /**
+     * All user-facing fields, keyed by request key.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function fields(string $type): array
+    {
+        return $this->schema($type)['fields'] ?? [];
+    }
+
+    public function field(string $type, string $key): ?array
+    {
+        $field = $this->fields($type)[$key] ?? null;
+
+        return is_array($field) ? $field : null;
+    }
+
+    public function itemSchema(string $type): ?array
+    {
+        $items = $this->schema($type)['items'] ?? null;
+
+        return is_array($items) ? $items : null;
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    public function itemFields(string $type): array
+    {
+        return $this->itemSchema($type)['fields'] ?? [];
+    }
+
+    /**
+     * Keys of fields belonging to the given context.
+     *
+     * @return array<int, string>
+     */
+    public function fieldKeys(string $type, SubmittalFieldContext $context): array
+    {
+        return collect($this->fields($type))
+            ->filter(fn (array $field): bool => $this->context($field) === $context)
+            ->map(fn (array $field, string $key): string => $field['request_key'] ?? $key)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function itemFieldKeys(string $type, SubmittalFieldContext $context): array
+    {
+        return collect($this->itemFields($type))
+            ->filter(fn (array $field): bool => $this->context($field) === $context)
+            ->map(fn (array $field, string $key): string => $field['request_key'] ?? $key)
+            ->values()
+            ->all();
+    }
+
+    public function hasItems(string $type): bool
+    {
+        return $this->itemSchema($type) !== null;
+    }
+
+    /**
+     * Typed definition consumed by the shared controller and services.
+     */
+    public function definition(string $type): SubmittalDefinition
+    {
+        $meta = $this->meta($type);
+        $registry = config('submittals.'.$type, []);
+
+        return new SubmittalDefinition(
+            type: $type,
+            label: $meta['label'] ?? $registry['label'] ?? strtoupper($type),
+            names: $registry['names'] ?? [],
+            model: $registry['model'] ?? Submittal::class,
+            numberField: $meta['number_field'] ?? $type.'_number',
+            prefix: $meta['prefix'] ?? strtoupper($type),
+            schema: $this->configPath($type),
+            hasItems: $this->hasItems($type),
+            approvalField: $meta['approval_field'] ?? null,
+            actionField: $meta['action_field'] ?? null,
+            actionFields: $this->fieldKeys($type, SubmittalFieldContext::Action),
+            actionItemFields: $this->itemFieldKeys($type, SubmittalFieldContext::Action),
+            eagerLoad: $meta['eager_load'] ?? ['creator', 'actioner'],
+        );
+    }
+
+    public function configPath(string $type): string
+    {
+        return 'submittal-schemas.'.$type;
+    }
+
+    /**
+     * Laravel validation rules derived from the schema.
+     */
+    public function rules(string $type, string $mode = 'all'): array
+    {
+        $rules = [];
+
+        foreach ($this->fields($type) as $key => $field) {
+            if (! $this->fieldIsInMode($field, $mode)) {
+                continue;
+            }
+
+            $requestKey = $field['request_key'] ?? $key;
+            $rules[$requestKey] = $this->fieldRules($field, $mode === 'action' ? false : null);
+
+            if ($this->inputType($field) === SubmittalInputType::MultiSelect
+                && ! empty($field['options'])) {
+                $rules[$requestKey.'.*'] = ['nullable', 'in:'.implode(',', array_keys($field['options']))];
+            }
+        }
+
+        $items = $this->itemSchema($type);
+
+        if ($items) {
+            $itemRules = $mode === 'action'
+                ? $this->itemFieldKeys($type, SubmittalFieldContext::Action)
+                : array_keys($this->itemFields($type));
+
+            $base = $items['required'] ?? false
+                ? ['required', 'array', 'min:1']
+                : ['nullable', 'array'];
+
+            if ($mode === 'action') {
+                $base = ['sometimes', 'nullable', 'array'];
+            }
+
+            if (! empty($items['max'])) {
+                $base[] = 'max:'.$items['max'];
+            }
+
+            $rules['items'] = $base;
+            $rules['items.*.id'] = $mode === 'action'
+                ? ['present', 'nullable', 'string', 'max:100']
+                : ['nullable', 'string', 'max:100'];
+
+            foreach ($this->itemFields($type) as $key => $field) {
+                if (! in_array($key, $itemRules, true)) {
+                    continue;
+                }
+
+                $rules['items.*.'.$key] = $this->fieldRules($field, $mode === 'action' ? false : null);
+            }
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Value-only template_data defaults, keyed by their storage keys.
+     */
+    public function templateDefaults(string $type): array
+    {
+        $values = [];
+
+        foreach ($this->fields($type) as $field) {
+            if ($this->storageKind($field) !== SubmittalStorageKind::TemplateData) {
+                continue;
+            }
+
+            $values[$field['storage']['key']] = $field['default'] ?? null;
+        }
+
+        if ($this->hasItems($type)) {
+            $values['items'] = [];
+        }
+
+        return $values;
+    }
+
+    /**
+     * Merge validated request values into the value-only template_data shape.
+     */
+    public function templateValues(string $type, array $validated, array $existing = []): array
+    {
+        $values = $existing ?: $this->templateDefaults($type);
+
+        foreach ($this->fields($type) as $field) {
+            if ($this->storageKind($field) !== SubmittalStorageKind::TemplateData) {
+                continue;
+            }
+
+            $requestKey = $field['request_key'] ?? null;
+            $storageKey = $field['storage']['key'];
+
+            if ($requestKey && array_key_exists($requestKey, $validated)) {
+                $values[$storageKey] = $validated[$requestKey];
+            } elseif (! array_key_exists($storageKey, $values)) {
+                $values[$storageKey] = $field['default'] ?? null;
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * Metadata exposed to Alpine components.
+     */
+    public function frontendSchema(string $type): array
+    {
+        $fields = collect($this->fields($type))
+            ->filter(fn (array $field): bool => $this->context($field) !== SubmittalFieldContext::System)
+            ->map(fn (array $field, string $key): array => $this->frontendField($field, $key, true))
+            ->values()
+            ->all();
+
+        $itemFields = collect($this->itemFields($type))
+            ->map(fn (array $field, string $key): array => $this->frontendField($field, $key, false))
+            ->values()
+            ->all();
+
+        $meta = $this->meta($type);
+
+        return [
+            'type' => $type,
+            'label' => $meta['label'] ?? strtoupper($type),
+            'prefix' => $meta['prefix'] ?? strtoupper($type),
+            'number_field' => $meta['number_field'] ?? $type.'_number',
+            'has_items' => $this->hasItems($type),
+            'fields' => $fields,
+            'items' => [
+                'required' => (bool) ($this->itemSchema($type)['required'] ?? false),
+                'max' => (int) ($this->itemSchema($type)['max'] ?? 0),
+                'fields' => $itemFields,
+            ],
+            'options' => $this->options($type),
+            'rules' => [
+                'all' => $this->rules($type, 'all'),
+                'action' => $this->rules($type, 'action'),
+            ],
+        ];
+    }
+
+    /**
+     * Blade metadata for the shared approver-only action modal.
+     *
+     * @return array{fields: array<string, array<string, mixed>>, item_action_options: array<string, string>, show_items: bool}
+     */
+    public function actionFormConfig(string $type): array
+    {
+        $fields = collect($this->fields($type))
+            ->filter(fn (array $field): bool => $this->context($field) === SubmittalFieldContext::Action)
+            ->mapWithKeys(function (array $field, string $key): array {
+                $requestKey = $field['request_key'] ?? $key;
+
+                return [$requestKey => [
+                    'type' => $this->inputType($field)->value,
+                    'label' => $this->labelText($field['label'] ?? null, $requestKey),
+                    'options' => $field['options'] ?? [],
+                ]];
+            })
+            ->all();
+
+        $itemActionOptions = collect($this->itemFields($type))
+            ->filter(fn (array $field): bool => $this->context($field) === SubmittalFieldContext::Action)
+            ->flatMap(fn (array $field): array => $field['options'] ?? [])
+            ->all();
+
+        return [
+            'fields' => $fields,
+            'item_action_options' => $itemActionOptions,
+            'show_items' => $this->hasItems($type),
+        ];
+    }
+
+    public function pdfConfig(string $type): array
+    {
+        return $this->schema($type)['pdf'] ?? [];
+    }
+
+    /**
+     * @return array<string, array<string, string>>
+     */
+    private function options(string $type): array
+    {
+        $options = [];
+
+        foreach ([$this->fields($type), $this->itemFields($type)] as $fields) {
+            foreach ($fields as $key => $field) {
+                if (! empty($field['options'])) {
+                    $options[$field['request_key'] ?? $key] = $field['options'];
+                }
+            }
+        }
+
+        return $options;
+    }
+
+    /**
+     * @param  array<string, mixed>  $field
+     * @return array<string, mixed>
+     */
+    private function frontendField(array $field, string $key, bool $includeStorage): array
+    {
+        $frontend = [
+            'key' => $field['request_key'] ?? $key,
+            'label' => $field['label'] ?? ['en' => $key],
+            'context' => $this->context($field)->value,
+            'input_type' => $this->inputType($field)->value,
+            'required' => (bool) ($field['required'] ?? false),
+            'options' => $field['options'] ?? [],
+            'validation' => $field['validation'] ?? [],
+        ];
+
+        if ($includeStorage) {
+            $frontend['storage'] = $field['storage'] ?? [];
+        }
+
+        return $frontend;
+    }
+
+    private function fieldIsInMode(array $field, string $mode): bool
+    {
+        $context = $this->context($field);
+
+        if ($context === SubmittalFieldContext::System) {
+            return false;
+        }
+
+        return $mode !== 'action' || $context === SubmittalFieldContext::Action;
+    }
+
+    /**
+     * @param  array<string, mixed>  $field
+     */
+    private function context(array $field): SubmittalFieldContext
+    {
+        return SubmittalFieldContext::from($field['context'] ?? SubmittalFieldContext::Entry->value);
+    }
+
+    /**
+     * @param  array<string, mixed>  $field
+     */
+    private function inputType(array $field): SubmittalInputType
+    {
+        return SubmittalInputType::from($field['input_type'] ?? SubmittalInputType::Text->value);
+    }
+
+    /**
+     * @param  array<string, mixed>  $field
+     */
+    private function storageKind(array $field): SubmittalStorageKind
+    {
+        return SubmittalStorageKind::from($field['storage']['kind'] ?? SubmittalStorageKind::None->value);
+    }
+
+    /**
+     * @param  array<string, mixed>  $field
+     */
+    private function fieldRules(array $field, ?bool $requiredOverride = null): array
+    {
+        $required = $requiredOverride ?? (bool) ($field['required'] ?? false);
+        $inputType = $this->inputType($field);
+        $options = $field['options'] ?? [];
+
+        $rules = [$required ? 'required' : 'nullable'];
+
+        if ($inputType === SubmittalInputType::MultiSelect) {
+            $rules[] = 'array';
+        }
+
+        if ($inputType === SubmittalInputType::Select && $options !== []) {
+            $rules[] = 'in:'.implode(',', array_keys($options));
+        }
+
+        if ($inputType === SubmittalInputType::Date) {
+            $rules[] = 'date';
+        }
+
+        if ($inputType === SubmittalInputType::Number) {
+            $rules[] = 'numeric';
+        }
+
+        foreach ($field['validation'] ?? [] as $extra) {
+            $rules[] = $extra;
+        }
+
+        return array_values(array_unique($rules));
+    }
+
+    private function labelText(mixed $label, string $fallback): string
+    {
+        if (is_string($label) && $label !== '') {
+            return $label;
+        }
+
+        if (is_array($label)) {
+            foreach (['en', 'ar'] as $locale) {
+                if (! empty($label[$locale])) {
+                    return (string) $label[$locale];
+                }
+            }
+
+            $first = reset($label);
+
+            if ($first !== false && $first !== '') {
+                return (string) $first;
+            }
+        }
+
+        return $fallback;
+    }
+}

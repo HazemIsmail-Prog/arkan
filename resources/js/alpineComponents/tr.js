@@ -1,7 +1,8 @@
 document.addEventListener('alpine:init', () => {
     Alpine.data('trComponent', () => ({
         trs: [],
-        nextTrNumber: window.trNextNumber || '',
+        unactionedCount: window.submittalUnactionedCounts?.tr ?? 0,
+        nextTrNumber: window.submittalNextNumbers?.tr || '',
         activeTab: 'tr',
         current_page: 1,
         last_page: 1,
@@ -12,13 +13,14 @@ document.addEventListener('alpine:init', () => {
         submitting: false,
         deleting: null,
         filters: {},
+        regenerating: null,
         error: null,
         formErrors: {},
         ...window.submittalActionMixin('tr', 'trs'),
 
         init() {
             this.form = this.getEmptyForm();
-            this.options = window.trOptions || this.getFallbackOptions();
+            this.options = window.submittalOptions?.tr || this.getFallbackOptions();
             this.$watch('filters', () => {
                 this.current_page = 1;
                 this.fetchTrs();
@@ -46,6 +48,7 @@ document.addEventListener('alpine:init', () => {
                 tr_number: '',
                 revision: '',
                 date: '',
+                unactioned_only: false,
                 sort: 'id',
                 sort_direction: 'desc',
             };
@@ -173,6 +176,9 @@ document.addEventListener('alpine:init', () => {
                     this.last_page = response.data.last_page;
                     this.per_page = response.data.per_page;
                     this.total = response.data.total;
+                    if (response.data.unactioned_count !== undefined) {
+                        this.unactionedCount = response.data.unactioned_count;
+                    }
                 })
                 .catch(error => {
                     this.error = error.response?.data?.error || 'Unable to load TRs.';
@@ -188,7 +194,7 @@ document.addEventListener('alpine:init', () => {
         showCreateFormModal() {
             this.form = this.getEmptyForm();
             this.clearFormErrors();
-            Flux.modal('form-modal').show();
+            Flux.modal('tr-form-modal').show();
         },
 
         showEditFormModal(tr) {
@@ -198,7 +204,7 @@ document.addEventListener('alpine:init', () => {
                 items: this.normalizeItems(tr.items),
             };
             this.clearFormErrors();
-            Flux.modal('form-modal').show();
+            Flux.modal('tr-form-modal').show();
         },
 
         nextRevision(revision) {
@@ -222,10 +228,19 @@ document.addEventListener('alpine:init', () => {
                 items: this.normalizeItems(tr.items),
             };
             this.clearFormErrors();
-            Flux.modal('form-modal').show();
+            Flux.modal('tr-form-modal').show();
         },
 
         submitForm() {
+            const errors = window.validateSubmittalForm(this.form, 'tr');
+
+            if (Object.keys(errors).length > 0) {
+                this.formErrors = errors;
+                this.error = null;
+
+                return;
+            }
+
             if (this.form.id) {
                 this.updateTr();
             } else {
@@ -248,8 +263,12 @@ document.addEventListener('alpine:init', () => {
                 .then(response => {
                     this.trs.unshift(response.data);
                     this.total++;
+                    if (typeof this.unactionedCount === 'number') {
+                        this.unactionedCount++;
+                    }
+                    window.refreshSubmittalCounts?.();
                     this.advanceNextTrNumber(response.data.tr_number);
-                    Flux.modal('form-modal').close();
+                    Flux.modal('tr-form-modal').close();
                 })
                 .catch(error => {
                     this.setFormErrors(error, 'Unable to create TR.');
@@ -267,7 +286,7 @@ document.addEventListener('alpine:init', () => {
             axios.put(`/tr/${this.form.id}`, this.form)
                 .then(response => {
                     this.trs = this.trs.map(tr => tr.id === this.form.id ? response.data : tr);
-                    Flux.modal('form-modal').close();
+                    Flux.modal('tr-form-modal').close();
                 })
                 .catch(error => {
                     this.setFormErrors(error, 'Unable to update TR.');
@@ -276,6 +295,31 @@ document.addEventListener('alpine:init', () => {
                 .finally(() => {
                     this.submitting = false;
                 });
+        },
+
+        regenerateSubmittal(record) {
+            if (!confirm('Regenerate the PDF for this TR? The generated attachment will be replaced.')) {
+                return;
+            }
+
+            this.regenerating = record.id;
+            this.error = null;
+
+            axios.post(`/tr/${record.id}/regenerate`)
+                .then((response) => {
+                    this.replaceRecord(response.data);
+                })
+                .catch((error) => {
+                    console.error('Error:', error);
+                    this.error = error.response?.data?.error || 'Unable to regenerate TR PDF.';
+                })
+                .finally(() => {
+                    this.regenerating = null;
+                });
+        },
+
+        replaceRecord(record) {
+            this.trs = this.trs.map((item) => item.id === record.id ? record : item);
         },
 
         deleteTr(tr) {
@@ -336,29 +380,31 @@ document.addEventListener('alpine:init', () => {
         },
 
         patchAttachment(attachment, action) {
-            if (attachment.attachable_type !== 'tr') {
+            if (String(attachment.attachable_type) !== 'tr') {
                 return;
             }
-            const index = this.trs.findIndex(tr => tr.id === parseInt(attachment.attachable_id));
+
+            const attachableId = parseInt(attachment.attachable_id);
+            const index = this.trs.findIndex(tr => tr.id === attachableId);
+
             if (index === -1) {
                 return;
             }
-            if (!this.trs[index].attachments) {
-                this.trs[index].attachments = [];
-            }
-            const attachmentIndex = this.trs[index].attachments.findIndex(item => item.id === attachment.id);
+
+            const record = { ...this.trs[index] };
+            const attachments = [...(record.attachments || [])];
+            const attachmentIndex = attachments.findIndex(item => item.id === attachment.id);
 
             if (action === 'deleted') {
-                if (attachmentIndex !== -1) {
-                    this.trs[index].attachments.splice(attachmentIndex, 1);
-                }
-                return;
-            }
-            if (attachmentIndex !== -1) {
-                this.trs[index].attachments[attachmentIndex] = attachment;
+                record.attachments = attachments.filter(item => item.id !== attachment.id);
+            } else if (attachmentIndex !== -1) {
+                attachments[attachmentIndex] = attachment;
+                record.attachments = attachments;
             } else {
-                this.trs[index].attachments.push(attachment);
+                record.attachments = [...attachments, attachment];
             }
+
+            this.trs.splice(index, 1, record);
         },
     }))
 });

@@ -15,35 +15,165 @@ window.formatSubmittalDateTime = (value) => {
     return `${pad(date.getDate())}-${pad(date.getMonth() + 1)}-${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
-// Fields owned by the approver-only "Take Action" form, per submittal type.
-window.submittalActionFields = {
-    tr: ['engineer_approval_comments'],
-    ir: ['approval', 'engineer_comments'],
-    rfssa: ['approval', 'engineer_comments'],
-    rfsa: ['approval', 'engineer_response'],
-    mir: ['engineer_approval_comments'],
+window.formatSubmittalDateOnly = (value) => {
+    if (!value) {
+        return '—';
+    }
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        return String(value).slice(0, 10);
+    }
+
+    const pad = (number) => String(number).padStart(2, '0');
+
+    return `${pad(date.getDate())}-${pad(date.getMonth() + 1)}-${date.getFullYear()}`;
 };
 
-// Row-level fields an approver may set (currently only TR items).
-window.submittalActionItemFields = {
-    tr: ['action'],
+window.formatSubmittalTimeOnly = (value) => {
+    if (!value) {
+        return '';
+    }
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        return '';
+    }
+
+    const pad = (number) => String(number).padStart(2, '0');
+
+    return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
-window.submittalItemDisplayFields = [
-    'qty', 'reference', 'item_seq', 'description', 'type', 'submitted_for',
-];
+window.submittalSchemaFor = (type) => window.submittalSchemas?.[type] || {
+    fields: [],
+    items: { fields: [] },
+    rules: { all: {}, action: {} },
+};
+
+window.submittalFieldsFor = (type, context) => {
+    const fields = window.submittalSchemaFor(type).fields || [];
+
+    return context ? fields.filter((field) => field.context === context) : fields;
+};
+
+// Fields owned by the approver-only "Take Action" form, derived from schema.
+window.submittalActionFieldsFor = (type) => window.submittalFieldsFor(type, 'action').map((field) => field.key);
+
+window.submittalActionItemFieldsFor = (type) => {
+    const fields = window.submittalSchemaFor(type).items?.fields || [];
+
+    return fields.filter((field) => field.context === 'action').map((field) => field.key);
+};
+
+window.submittalItemDisplayFieldsFor = (type) => {
+    const fields = window.submittalSchemaFor(type).items?.fields || [];
+
+    return fields.filter((field) => field.context === 'entry').map((field) => field.key);
+};
+
+window.submittalValidationRulesFor = (type, mode = 'all') => {
+    const rules = window.submittalSchemaFor(type).rules || {};
+
+    return rules[mode] || {};
+};
+
+const submittalRuleList = (rule) => (Array.isArray(rule) ? rule : String(rule || '').split('|'));
+
+const submittalIsEmpty = (value) => value === null
+    || value === undefined
+    || value === ''
+    || (Array.isArray(value) && value.length === 0);
+
+const submittalValidateValue = (value, rules) => {
+    const list = submittalRuleList(rules);
+    const required = list.some((rule) => rule === 'required');
+    const nullable = list.some((rule) => ['nullable', 'sometimes'].includes(rule));
+
+    if (submittalIsEmpty(value)) {
+        if (required) {
+            return 'This field is required.';
+        }
+
+        return nullable ? null : null;
+    }
+
+    for (const rule of list) {
+        if (rule.startsWith('max:')) {
+            const max = Number(rule.split(':')[1]);
+            const length = Array.isArray(value) ? value.length : String(value).length;
+
+            if (length > max) {
+                return `This value must not exceed ${max} characters/items.`;
+            }
+        }
+
+        if (rule === 'date' && Number.isNaN(new Date(value).getTime())) {
+            return 'This value must be a valid date.';
+        }
+
+        if (rule === 'numeric' && Number.isNaN(Number(value))) {
+            return 'This value must be a number.';
+        }
+
+        if (rule.startsWith('in:')) {
+            const allowed = rule.slice(3).split(',');
+            const values = Array.isArray(value) ? value : [value];
+
+            if (!values.every((item) => allowed.includes(String(item)))) {
+                return 'The selected value is invalid.';
+            }
+        }
+    }
+
+    return null;
+};
+
+// Client-side validation uses the same schema-derived rules as the backend.
+window.validateSubmittalForm = (form, type, mode = 'all') => {
+    const rules = window.submittalValidationRulesFor(type, mode);
+    const errors = {};
+
+    Object.entries(rules).forEach(([field, rule]) => {
+        if (field.startsWith('items.*.')) {
+            const itemField = field.slice('items.*.'.length);
+            (Array.isArray(form.items) ? form.items : []).forEach((item, index) => {
+                const message = submittalValidateValue(item?.[itemField], rule);
+
+                if (message) {
+                    errors[`items.${index}.${itemField}`] = [message];
+                }
+            });
+
+            return;
+        }
+
+        const message = submittalValidateValue(form[field], rule);
+
+        if (message) {
+            errors[field] = [message];
+        }
+    });
+
+    return errors;
+};
 
 // Alpine state and methods shared by every per-type submittal component.
 window.submittalActionMixin = (type, listName) => ({
     actionForm: {},
     actionSubmitting: false,
+    formatDateTime: window.formatSubmittalDateTime,
+    formatDateOnly: window.formatSubmittalDateOnly,
+    formatTimeOnly: window.formatSubmittalTimeOnly,
 
     getEmptyActionForm() {
         const form = Object.fromEntries(
-            (window.submittalActionFields[type] || []).map(field => [field, ''])
+            window.submittalActionFieldsFor(type).map((field) => [field, ''])
         );
 
-        if (window.submittalActionItemFields[type]) {
+        if (window.submittalActionItemFieldsFor(type).length) {
             form.items = [];
         }
 
@@ -52,7 +182,7 @@ window.submittalActionMixin = (type, listName) => ({
 
     // Data-entry forms never send approval/action fields.
     withoutActionFields(record) {
-        const omitted = new Set(window.submittalActionFields[type] || []);
+        const omitted = new Set(window.submittalActionFieldsFor(type));
 
         return Object.fromEntries(
             Object.entries(record || {}).filter(([field]) => !omitted.has(field))
@@ -67,21 +197,22 @@ window.submittalActionMixin = (type, listName) => ({
         const actionForm = this.getEmptyActionForm();
         actionForm.id = record.id;
 
-        (window.submittalActionFields[type] || []).forEach(field => {
+        window.submittalActionFieldsFor(type).forEach((field) => {
             actionForm[field] = record[field] ?? '';
         });
 
-        const itemFields = window.submittalActionItemFields[type] || [];
+        const itemFields = window.submittalActionItemFieldsFor(type);
+        const displayFields = window.submittalItemDisplayFieldsFor(type);
 
         if (itemFields.length) {
-            actionForm.items = (record.items || []).map(item => {
+            actionForm.items = (record.items || []).map((item) => {
                 const row = { id: item.id };
 
-                window.submittalItemDisplayFields.forEach(field => {
+                displayFields.forEach((field) => {
                     row[field] = item[field] ?? '';
                 });
 
-                itemFields.forEach(field => {
+                itemFields.forEach((field) => {
                     row[field] = item[field] ?? '';
                 });
 
@@ -99,17 +230,36 @@ window.submittalActionMixin = (type, listName) => ({
             return;
         }
 
+        const errors = window.validateSubmittalForm(this.actionForm, type, 'action');
+
+        if (Object.keys(errors).length > 0) {
+            this.formErrors = errors;
+            this.error = null;
+
+            return;
+        }
+
         this.actionSubmitting = true;
         this.error = null;
         this.clearFormErrors();
 
         axios.put(`/${type}/${this.actionForm.id}/action`, this.actionForm)
             .then(response => {
+                const previous = this[listName].find(record => record.id === response.data.id);
+                const wasUnactioned = previous && !previous.actioned_at;
+                const isActioned = Boolean(response.data.actioned_at);
+
                 this[listName] = this[listName].map(record =>
                     record.id === response.data.id ? response.data : record
                 );
+
+                if (wasUnactioned && isActioned && typeof this.unactionedCount === 'number') {
+                    this.unactionedCount = Math.max(0, this.unactionedCount - 1);
+                }
+
                 this.actionForm = this.getEmptyActionForm();
                 Flux.modal(`${type}-action-modal`).close();
+                window.refreshSubmittalCounts?.();
             })
             .catch(error => {
                 this.setFormErrors(error, `Unable to take action on ${type.toUpperCase()}.`);
@@ -121,8 +271,23 @@ window.submittalActionMixin = (type, listName) => ({
     },
 });
 
-document.addEventListener('alpine:init', () => {
-    Alpine.data('submittalsComponent', () => ({
-        activeTab: window.submittalsDefaultTab || 'tr',
-    }))
-});
+window.refreshSubmittalCounts = async () => {
+    try {
+        const response = await axios.get('/submittals/counts');
+        const counts = response.data?.unactioned_counts || {};
+        const total = Object.values(counts).reduce((sum, value) => sum + (Number(value) || 0), 0);
+
+        document.querySelectorAll('[data-submittal-tab-count]').forEach((element) => {
+            const type = element.dataset.submittalTabCount;
+            const count = Number(counts[type] || 0);
+            element.textContent = String(count);
+            element.style.display = count === 0 ? 'none' : '';
+        });
+
+        window.dispatchEvent(new CustomEvent('submittal-counts-updated', {
+            detail: { counts, total },
+        }));
+    } catch (error) {
+        console.error('Unable to refresh submittal counts.', error);
+    }
+};

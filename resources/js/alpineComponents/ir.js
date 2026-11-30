@@ -1,7 +1,8 @@
 document.addEventListener('alpine:init', () => {
     Alpine.data('irComponent', () => ({
         irs: [],
-        nextIrNumber: window.irNextNumber || '',
+        unactionedCount: window.submittalUnactionedCounts?.ir ?? 0,
+        nextIrNumber: window.submittalNextNumbers?.ir || '',
         current_page: 1,
         last_page: 1,
         per_page: 100,
@@ -9,6 +10,7 @@ document.addEventListener('alpine:init', () => {
         form: {},
         submitting: false,
         deleting: null,
+        regenerating: null,
         filters: {},
         error: null,
         formErrors: {},
@@ -27,6 +29,7 @@ document.addEventListener('alpine:init', () => {
                 ir_number: '',
                 revision: '',
                 date: '',
+                unactioned_only: false,
                 sort: 'id',
                 sort_direction: 'desc',
             };
@@ -118,6 +121,9 @@ document.addEventListener('alpine:init', () => {
                     this.last_page = response.data.last_page;
                     this.per_page = response.data.per_page;
                     this.total = response.data.total;
+                    if (response.data.unactioned_count !== undefined) {
+                        this.unactionedCount = response.data.unactioned_count;
+                    }
                 })
                 .catch(error => {
                     this.error = error.response?.data?.error || 'Unable to load IRs.';
@@ -164,6 +170,15 @@ document.addEventListener('alpine:init', () => {
         },
 
         submitForm() {
+            const errors = window.validateSubmittalForm(this.form, 'ir');
+
+            if (Object.keys(errors).length > 0) {
+                this.formErrors = errors;
+                this.error = null;
+
+                return;
+            }
+
             if (this.form.id) {
                 this.updateIr();
             } else {
@@ -186,6 +201,10 @@ document.addEventListener('alpine:init', () => {
                 .then(response => {
                     this.irs.unshift(response.data);
                     this.total++;
+                    if (typeof this.unactionedCount === 'number') {
+                        this.unactionedCount++;
+                    }
+                    window.refreshSubmittalCounts?.();
                     this.advanceNextIrNumber(response.data.ir_number);
                     Flux.modal('ir-form-modal').close();
                 })
@@ -214,6 +233,31 @@ document.addEventListener('alpine:init', () => {
                 .finally(() => {
                     this.submitting = false;
                 });
+        },
+
+        regenerateSubmittal(record) {
+            if (!confirm('Regenerate the PDF for this IR? The generated attachment will be replaced.')) {
+                return;
+            }
+
+            this.regenerating = record.id;
+            this.error = null;
+
+            axios.post(`/ir/${record.id}/regenerate`)
+                .then((response) => {
+                    this.replaceRecord(response.data);
+                })
+                .catch((error) => {
+                    console.error('Error:', error);
+                    this.error = error.response?.data?.error || 'Unable to regenerate IR PDF.';
+                })
+                .finally(() => {
+                    this.regenerating = null;
+                });
+        },
+
+        replaceRecord(record) {
+            this.irs = this.irs.map((item) => item.id === record.id ? record : item);
         },
 
         deleteIr(ir) {
@@ -274,29 +318,31 @@ document.addEventListener('alpine:init', () => {
         },
 
         patchAttachment(attachment, action) {
-            if (attachment.attachable_type !== 'ir') {
+            if (String(attachment.attachable_type) !== 'ir') {
                 return;
             }
-            const index = this.irs.findIndex(ir => ir.id === parseInt(attachment.attachable_id));
+
+            const attachableId = parseInt(attachment.attachable_id);
+            const index = this.irs.findIndex(ir => ir.id === attachableId);
+
             if (index === -1) {
                 return;
             }
-            if (!this.irs[index].attachments) {
-                this.irs[index].attachments = [];
-            }
-            const attachmentIndex = this.irs[index].attachments.findIndex(item => item.id === attachment.id);
+
+            const record = { ...this.irs[index] };
+            const attachments = [...(record.attachments || [])];
+            const attachmentIndex = attachments.findIndex(item => item.id === attachment.id);
 
             if (action === 'deleted') {
-                if (attachmentIndex !== -1) {
-                    this.irs[index].attachments.splice(attachmentIndex, 1);
-                }
-                return;
-            }
-            if (attachmentIndex !== -1) {
-                this.irs[index].attachments[attachmentIndex] = attachment;
+                record.attachments = attachments.filter(item => item.id !== attachment.id);
+            } else if (attachmentIndex !== -1) {
+                attachments[attachmentIndex] = attachment;
+                record.attachments = attachments;
             } else {
-                this.irs[index].attachments.push(attachment);
+                record.attachments = [...attachments, attachment];
             }
+
+            this.irs.splice(index, 1, record);
         },
     }))
 });

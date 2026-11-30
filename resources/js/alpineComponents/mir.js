@@ -1,7 +1,8 @@
 document.addEventListener('alpine:init', () => {
     Alpine.data('mirComponent', () => ({
         mirs: [],
-        nextMirNumber: window.mirNextNumber || '',
+        unactionedCount: window.submittalUnactionedCounts?.mir ?? 0,
+        nextMirNumber: window.submittalNextNumbers?.mir || '',
         current_page: 1,
         last_page: 1,
         per_page: 100,
@@ -9,6 +10,7 @@ document.addEventListener('alpine:init', () => {
         form: {},
         submitting: false,
         deleting: null,
+        regenerating: null,
         filters: {},
         error: null,
         formErrors: {},
@@ -27,6 +29,7 @@ document.addEventListener('alpine:init', () => {
                 mir_number: '',
                 revision: '',
                 date: '',
+                unactioned_only: false,
                 sort: 'id',
                 sort_direction: 'desc',
             };
@@ -126,6 +129,9 @@ document.addEventListener('alpine:init', () => {
                     this.last_page = response.data.last_page;
                     this.per_page = response.data.per_page;
                     this.total = response.data.total;
+                    if (response.data.unactioned_count !== undefined) {
+                        this.unactionedCount = response.data.unactioned_count;
+                    }
                 })
                 .catch(error => {
                     this.error = error.response?.data?.error || 'Unable to load MIRs.';
@@ -172,6 +178,15 @@ document.addEventListener('alpine:init', () => {
         },
 
         submitForm() {
+            const errors = window.validateSubmittalForm(this.form, 'mir');
+
+            if (Object.keys(errors).length > 0) {
+                this.formErrors = errors;
+                this.error = null;
+
+                return;
+            }
+
             if (this.form.id) {
                 this.updateMir();
             } else {
@@ -194,6 +209,10 @@ document.addEventListener('alpine:init', () => {
                 .then(response => {
                     this.mirs.unshift(response.data);
                     this.total++;
+                    if (typeof this.unactionedCount === 'number') {
+                        this.unactionedCount++;
+                    }
+                    window.refreshSubmittalCounts?.();
                     this.advanceNextMirNumber(response.data.mir_number);
                     Flux.modal('mir-form-modal').close();
                 })
@@ -222,6 +241,31 @@ document.addEventListener('alpine:init', () => {
                 .finally(() => {
                     this.submitting = false;
                 });
+        },
+
+        regenerateSubmittal(record) {
+            if (!confirm('Regenerate the PDF for this MIR? The generated attachment will be replaced.')) {
+                return;
+            }
+
+            this.regenerating = record.id;
+            this.error = null;
+
+            axios.post(`/mir/${record.id}/regenerate`)
+                .then((response) => {
+                    this.replaceRecord(response.data);
+                })
+                .catch((error) => {
+                    console.error('Error:', error);
+                    this.error = error.response?.data?.error || 'Unable to regenerate MIR PDF.';
+                })
+                .finally(() => {
+                    this.regenerating = null;
+                });
+        },
+
+        replaceRecord(record) {
+            this.mirs = this.mirs.map((item) => item.id === record.id ? record : item);
         },
 
         deleteMir(mir) {
@@ -282,29 +326,31 @@ document.addEventListener('alpine:init', () => {
         },
 
         patchAttachment(attachment, action) {
-            if (attachment.attachable_type !== 'mir') {
+            if (String(attachment.attachable_type) !== 'mir') {
                 return;
             }
-            const index = this.mirs.findIndex(mir => mir.id === parseInt(attachment.attachable_id));
+
+            const attachableId = parseInt(attachment.attachable_id);
+            const index = this.mirs.findIndex(mir => mir.id === attachableId);
+
             if (index === -1) {
                 return;
             }
-            if (!this.mirs[index].attachments) {
-                this.mirs[index].attachments = [];
-            }
-            const attachmentIndex = this.mirs[index].attachments.findIndex(item => item.id === attachment.id);
+
+            const record = { ...this.mirs[index] };
+            const attachments = [...(record.attachments || [])];
+            const attachmentIndex = attachments.findIndex(item => item.id === attachment.id);
 
             if (action === 'deleted') {
-                if (attachmentIndex !== -1) {
-                    this.mirs[index].attachments.splice(attachmentIndex, 1);
-                }
-                return;
-            }
-            if (attachmentIndex !== -1) {
-                this.mirs[index].attachments[attachmentIndex] = attachment;
+                record.attachments = attachments.filter(item => item.id !== attachment.id);
+            } else if (attachmentIndex !== -1) {
+                attachments[attachmentIndex] = attachment;
+                record.attachments = attachments;
             } else {
-                this.mirs[index].attachments.push(attachment);
+                record.attachments = [...attachments, attachment];
             }
+
+            this.mirs.splice(index, 1, record);
         },
     }))
 });

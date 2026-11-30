@@ -3,6 +3,7 @@
 namespace App\Models\Concerns;
 
 use App\Models\Attachment;
+use App\Models\Submittal;
 use App\Models\User;
 use App\Support\SubmittalPermission;
 
@@ -24,6 +25,7 @@ trait HasSubmittalBehaviour
             'can_update',
             'can_action',
             'can_revise',
+            'can_regenerate',
             'can_delete',
             'can_view_attachment',
             'can_create_attachment',
@@ -42,7 +44,14 @@ trait HasSubmittalBehaviour
      */
     public function numberField(): string
     {
-        return $this->submittalKey() . '_number';
+        return $this->getTable() === 'submittals'
+            ? 'number'
+            : $this->submittalKey().'_number';
+    }
+
+    public function getNumberFieldAttribute(): string
+    {
+        return $this->numberField();
     }
 
     /**
@@ -50,7 +59,15 @@ trait HasSubmittalBehaviour
      */
     public static function nextNumber(): string
     {
-        $field = (new static())->numberField();
+        $model = new static;
+
+        if ($model->getTable() === 'submittals') {
+            $type = $model->submittalKey();
+
+            return Submittal::nextNumberForType($type);
+        }
+
+        $field = $model->numberField();
 
         $max = static::query()
             ->pluck($field)
@@ -112,6 +129,11 @@ trait HasSubmittalBehaviour
         return (int) $this->revision >= (int) $this->latestRevision();
     }
 
+    public function getCanRegenerateAttribute(): bool
+    {
+        return $this->hasSubmittalPermission(SubmittalPermission::ENTRY);
+    }
+
     /**
      * Highest revision currently stored for this document number.
      */
@@ -119,7 +141,13 @@ trait HasSubmittalBehaviour
     {
         $numberField = $this->numberField();
 
-        $latest = static::query()
+        $query = static::query();
+
+        if ($this->getTable() === 'submittals') {
+            $query->where('type', $this->submittalKey());
+        }
+
+        $latest = $query
             ->where($numberField, $this->{$numberField})
             ->max('revision');
 

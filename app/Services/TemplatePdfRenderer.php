@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Support\SubmittalDefinition;
+use App\Support\SubmittalSchema;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
@@ -11,21 +13,19 @@ use setasign\Fpdi\Tcpdf\Fpdi;
  * Renders any registered submittal document over its baked AcroForm template.
  *
  * Geometry, field-to-attribute mapping, checkbox marks, comments and repeatable
- * rows are all declared in the type's *-template.php config file, so adding a
- * new form never requires another renderer class.
+ * rows are all declared in the type's schema, so adding a new form never
+ * requires another renderer class.
  */
 class TemplatePdfRenderer
 {
     /**
      * Render a flattened, filled document.
-     *
-     * @param  array{prefix: string, number_field: string, template_config: string}  $definition
      */
-    public function render(array $definition, Model $model): string
+    public function render(SubmittalDefinition $definition, Model $model): string
     {
-        $config = config($definition['template_config']);
+        $config = app(SubmittalSchema::class)->pdfConfig($definition->type);
 
-        $model->loadMissing($definition['eager_load'] ?? []);
+        $model->loadMissing($definition->eagerLoads());
 
         // Layout data is shared by all rendering helpers, so build it once.
         // The geometry itself stays in the per-type *-template.php config.
@@ -114,15 +114,13 @@ class TemplatePdfRenderer
 
     /**
      * Safe download name derived from the type prefix, number and revision.
-     *
-     * @param  array{prefix: string, number_field: string}  $definition
      */
-    public static function filename(array $definition, Model $model): string
+    public static function filename(SubmittalDefinition $definition, Model $model): string
     {
-        $number = self::sanitizeFilenamePart(data_get($model, $definition['number_field']), '000');
+        $number = self::sanitizeFilenamePart(data_get($model, $definition->numberField), '000');
         $revision = self::sanitizeFilenamePart($model->revision, '0');
 
-        return "{$definition['prefix']}-{$number}-Rev-{$revision}.pdf";
+        return "{$definition->prefix}-{$number}-Rev-{$revision}.pdf";
     }
 
     private function drawFields(Fpdi $pdf, array $data, array $valueMap, Model $model): void
@@ -177,8 +175,8 @@ class TemplatePdfRenderer
     private function buildRows(array $config, Model $model): array
     {
         $rows = $config['rows'];
-        $items = $model->{$rows['relation']};
-        $items = $items->sortBy('sort_order')->take($rows['max'])->values();
+        $items = data_get($model, $rows['relation']);
+        $items = collect(is_array($items) ? $items : [])->sortBy('sort_order')->take($rows['max'])->values();
 
         $options = $config[$rows['options']] ?? [];
         $centered = $rows['centered'] ?? [];

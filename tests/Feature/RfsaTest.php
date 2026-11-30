@@ -2,7 +2,7 @@
 
 use App\Models\Company;
 use App\Models\Permission;
-use App\Models\Rfsa;
+use App\Models\Submittal;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Storage;
@@ -53,6 +53,11 @@ function rfsaPayload(array $overrides = []): array
     ], $overrides);
 }
 
+function rfsaRecord(string $number = '006', string $revision = '00'): Submittal
+{
+    return Submittal::query()->where('type', 'rfsa')->where('number', $number)->where('revision', $revision)->firstOrFail();
+}
+
 test('guests are redirected from the rfsa page', function () {
     $this->get('/submittals')->assertRedirect('/login');
 });
@@ -65,22 +70,22 @@ test('users without rfsa permission cannot view the rfsa json list', function ()
 
 test('users with rfsa permission can view the submittals page', function () {
     $this->actingAs(createRfsaUser(['entry_submittals']))
-        ->get('/submittals')
+        ->get('/rfsa')
         ->assertOk()
         ->assertSee('Submittals')
         ->assertSee('RFSA')
-        ->assertSee('Request for Subcontractor Approval');
+        ->assertSee('Request for Sub-contractor Approval');
 });
 
 test('the rfsa action form is gated by action permission', function () {
     $this->actingAs(createRfsaUser(['entry_submittals']))
-        ->get('/submittals')
+        ->get('/rfsa')
         ->assertOk()
         ->assertDontSee('rfsa-action-modal')
         ->assertSee('window.canTakeSubmittalsAction = false', false);
 
     $this->actingAs(createRfsaUser(['entry_submittals', 'action_submittals']))
-        ->get('/submittals')
+        ->get('/rfsa')
         ->assertOk()
         ->assertSee('rfsa-action-modal')
         ->assertSee('window.canTakeSubmittalsAction = true', false);
@@ -88,23 +93,24 @@ test('the rfsa action form is gated by action permission', function () {
 
 test('the rfsa approval selector is shown to approvers', function () {
     $this->actingAs(createRfsaUser(['entry_submittals', 'action_submittals']))
-        ->get('/submittals')
+        ->get('/rfsa')
         ->assertOk()
         ->assertSee('Select approval');
 });
 
 test('new rfsa forms default to the next rfsa number', function () {
-    Rfsa::create([
-        'rfsa_number' => '001',
+    Submittal::create([
+        'type' => 'rfsa',
+        'number' => '001',
         'revision' => '00',
         'date' => '2026-04-14',
-        'project_title' => 'Test Project',
+        'template_data' => submittalTemplateValues('rfsa'),
     ]);
 
     $this->actingAs(createRfsaUser(['entry_submittals']))
-        ->get('/submittals')
+        ->get('/rfsa')
         ->assertOk()
-        ->assertSee('window.rfsaNextNumber = "002"', false);
+        ->assertSee('window.submittalNextNumbers = {"rfsa":"002"}', false);
 });
 
 test('rfsa validation errors include the invalid fields', function () {
@@ -141,7 +147,7 @@ test('an approver can set the rfsa approval', function () {
         ->assertCreated();
 
     expect($response->json('approval'))->toBe('not_approved')
-        ->and(Rfsa::firstOrFail()->approval)->toBe('not_approved');
+        ->and(rfsaRecord()->approval)->toBe('not_approved');
 });
 
 test('a user without approve_rfsa cannot set the rfsa approval', function () {
@@ -153,7 +159,7 @@ test('a user without approve_rfsa cannot set the rfsa approval', function () {
         ->assertCreated();
 
     expect($response->json('approval'))->toBeNull()
-        ->and(Rfsa::firstOrFail()->approval)->toBeNull();
+        ->and(rfsaRecord()->approval)->toBeNull();
 });
 
 test('an rfsa can be created with a generated pdf attachment', function () {
@@ -162,10 +168,10 @@ test('an rfsa can be created with a generated pdf attachment', function () {
 
     $response = $this->actingAs($user)->postJson('/rfsa', rfsaPayload())->assertCreated();
 
-    $rfsa = Rfsa::firstOrFail();
+    $rfsa = rfsaRecord();
     expect($response->json('rfsa_number'))->toBe('006');
 
-    $attachment = $rfsa->attachments()->where('is_generated', true)->firstOrFail();
+    $attachment = $rfsa->attachments()->sole();
     Storage::disk('s3')->assertExists($attachment->path);
     expect($attachment->path)->toBe('attachments/rfsa/RFSA-006-Rev-00.pdf')
         ->and($attachment->description_en)->toBe('RFSA-006-Rev-00')
@@ -178,18 +184,18 @@ test('updating an rfsa regenerates the pdf without creating duplicate generated 
     $user = createRfsaUser(['entry_submittals']);
 
     $this->actingAs($user)->postJson('/rfsa', rfsaPayload())->assertCreated();
-    $rfsa = Rfsa::firstOrFail();
-    $oldPath = $rfsa->attachments()->where('is_generated', true)->firstOrFail()->path;
+    $rfsa = rfsaRecord();
+    $oldPath = $rfsa->attachments()->sole()->path;
 
     $this->actingAs($user)->putJson("/rfsa/{$rfsa->id}", rfsaPayload([
         'revision' => '01',
         'engineer_response' => 'Revised review',
     ]))->assertOk();
 
-    expect($rfsa->attachments()->where('is_generated', true)->count())->toBe(1)
+    expect($rfsa->attachments()->count())->toBe(1)
         ->and($rfsa->fresh()->revision)->toBe('01');
 
-    $generatedAttachment = $rfsa->attachments()->where('is_generated', true)->firstOrFail();
+    $generatedAttachment = $rfsa->attachments()->sole();
     $newPath = $generatedAttachment->path;
     expect($oldPath)->toBe('attachments/rfsa/RFSA-006-Rev-00.pdf')
         ->and($newPath)->toBe('attachments/rfsa/RFSA-006-Rev-01.pdf')
@@ -204,12 +210,12 @@ test('deleting an rfsa removes its attachments from storage', function () {
     $user = createRfsaUser(['entry_submittals', 'delete_submittals']);
 
     $this->actingAs($user)->postJson('/rfsa', rfsaPayload())->assertCreated();
-    $rfsa = Rfsa::firstOrFail();
+    $rfsa = rfsaRecord();
     $path = $rfsa->attachments()->firstOrFail()->path;
 
     $this->actingAs($user)->deleteJson("/rfsa/{$rfsa->id}")->assertNoContent();
 
-    expect(Rfsa::count())->toBe(0);
+    expect(Submittal::query()->where('type', 'rfsa')->count())->toBe(0);
     Storage::disk('s3')->assertMissing($path);
 });
 
@@ -218,7 +224,7 @@ test('the rfsa action endpoint validates only the action fields', function () {
     $user = createRfsaUser(['entry_submittals', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/rfsa', rfsaPayload(['approval' => null]))->assertCreated();
-    $rfsa = Rfsa::firstOrFail();
+    $rfsa = rfsaRecord();
 
     $response = $this->actingAs($user)
         ->putJson("/rfsa/{$rfsa->id}/action", ['approval' => 'approved'])
@@ -236,7 +242,7 @@ test('an actioned rfsa cannot be edited through the data-entry endpoint', functi
     $user = createRfsaUser(['entry_submittals', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/rfsa', rfsaPayload(['approval' => null]))->assertCreated();
-    $rfsa = Rfsa::firstOrFail();
+    $rfsa = rfsaRecord();
 
     $actionResponse = $this->actingAs($user)
         ->putJson("/rfsa/{$rfsa->id}/action", ['approval' => 'approved'])

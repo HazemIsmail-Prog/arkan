@@ -1,8 +1,8 @@
 <?php
 
 use App\Models\Company;
-use App\Models\Mir;
 use App\Models\Permission;
+use App\Models\Submittal;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Storage;
@@ -64,6 +64,11 @@ function mirPayload(array $overrides = []): array
     ], $overrides);
 }
 
+function mirRecord(string $number = '006', string $revision = '00'): Submittal
+{
+    return Submittal::query()->where('type', 'mir')->where('number', $number)->where('revision', $revision)->firstOrFail();
+}
+
 test('guests are redirected from the mir page', function () {
     $this->get('/submittals')->assertRedirect('/login');
 });
@@ -76,7 +81,7 @@ test('users without mir permission cannot view the mir json list', function () {
 
 test('users with mir permission can view the submittals page', function () {
     $this->actingAs(createMirUser(['entry_submittals']))
-        ->get('/submittals')
+        ->get('/mir')
         ->assertOk()
         ->assertSee('Submittals')
         ->assertSee('MIR')
@@ -85,30 +90,31 @@ test('users with mir permission can view the submittals page', function () {
 
 test('the mir action form is gated by action permission', function () {
     $this->actingAs(createMirUser(['entry_submittals']))
-        ->get('/submittals')
+        ->get('/mir')
         ->assertOk()
         ->assertDontSee('mir-action-modal')
         ->assertSee('window.canTakeSubmittalsAction = false', false);
 
     $this->actingAs(createMirUser(['entry_submittals', 'action_submittals']))
-        ->get('/submittals')
+        ->get('/mir')
         ->assertOk()
         ->assertSee('mir-action-modal')
         ->assertSee('window.canTakeSubmittalsAction = true', false);
 });
 
 test('new mir forms default to the next mir number', function () {
-    Mir::create([
-        'mir_number' => '001',
+    Submittal::create([
+        'type' => 'mir',
+        'number' => '001',
         'revision' => '00',
         'date' => '2026-04-14',
-        'project_title' => 'Test Project',
+        'template_data' => submittalTemplateValues('mir'),
     ]);
 
     $this->actingAs(createMirUser(['entry_submittals']))
-        ->get('/submittals')
+        ->get('/mir')
         ->assertOk()
-        ->assertSee('window.mirNextNumber = "002"', false);
+        ->assertSee('window.submittalNextNumbers = {"mir":"002"}', false);
 });
 
 test('mir validation errors include the invalid fields', function () {
@@ -142,10 +148,10 @@ test('a mir can be created with a generated pdf attachment', function () {
 
     $response = $this->actingAs($user)->postJson('/mir', mirPayload())->assertCreated();
 
-    $mir = Mir::firstOrFail();
+    $mir = mirRecord();
     expect($response->json('mir_number'))->toBe('006');
 
-    $attachment = $mir->attachments()->where('is_generated', true)->firstOrFail();
+    $attachment = $mir->attachments()->sole();
     Storage::disk('s3')->assertExists($attachment->path);
     expect($attachment->path)->toBe('attachments/mir/MIR-006-Rev-00.pdf')
         ->and($attachment->description_en)->toBe('MIR-006-Rev-00')
@@ -158,18 +164,18 @@ test('updating a mir regenerates the pdf without creating duplicate generated at
     $user = createMirUser(['entry_submittals']);
 
     $this->actingAs($user)->postJson('/mir', mirPayload())->assertCreated();
-    $mir = Mir::firstOrFail();
-    $oldPath = $mir->attachments()->where('is_generated', true)->firstOrFail()->path;
+    $mir = mirRecord();
+    $oldPath = $mir->attachments()->sole()->path;
 
     $this->actingAs($user)->putJson("/mir/{$mir->id}", mirPayload([
         'revision' => '01',
         'engineer_approval_comments' => 'Revised review',
     ]))->assertOk();
 
-    expect($mir->attachments()->where('is_generated', true)->count())->toBe(1)
+    expect($mir->attachments()->count())->toBe(1)
         ->and($mir->fresh()->revision)->toBe('01');
 
-    $generatedAttachment = $mir->attachments()->where('is_generated', true)->firstOrFail();
+    $generatedAttachment = $mir->attachments()->sole();
     $newPath = $generatedAttachment->path;
     expect($oldPath)->toBe('attachments/mir/MIR-006-Rev-00.pdf')
         ->and($newPath)->toBe('attachments/mir/MIR-006-Rev-01.pdf')
@@ -184,12 +190,12 @@ test('deleting a mir removes its attachments from storage', function () {
     $user = createMirUser(['entry_submittals', 'delete_submittals']);
 
     $this->actingAs($user)->postJson('/mir', mirPayload())->assertCreated();
-    $mir = Mir::firstOrFail();
+    $mir = mirRecord();
     $path = $mir->attachments()->firstOrFail()->path;
 
     $this->actingAs($user)->deleteJson("/mir/{$mir->id}")->assertNoContent();
 
-    expect(Mir::count())->toBe(0);
+    expect(Submittal::query()->where('type', 'mir')->count())->toBe(0);
     Storage::disk('s3')->assertMissing($path);
 });
 
@@ -200,7 +206,7 @@ test('the mir action endpoint validates only the action fields', function () {
     $this->actingAs($user)->postJson('/mir', mirPayload([
         'engineer_approval_comments' => '',
     ]))->assertCreated();
-    $mir = Mir::firstOrFail();
+    $mir = mirRecord();
 
     $response = $this->actingAs($user)
         ->putJson("/mir/{$mir->id}/action", ['engineer_approval_comments' => 'Approved by engineer'])
@@ -220,7 +226,7 @@ test('an actioned mir cannot be edited through the data-entry endpoint', functio
     $this->actingAs($user)->postJson('/mir', mirPayload([
         'engineer_approval_comments' => '',
     ]))->assertCreated();
-    $mir = Mir::firstOrFail();
+    $mir = mirRecord();
 
     $actionResponse = $this->actingAs($user)
         ->putJson("/mir/{$mir->id}/action", ['engineer_approval_comments' => 'Approved by engineer'])

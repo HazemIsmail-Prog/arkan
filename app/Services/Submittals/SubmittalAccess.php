@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Services\Submittals;
+
+use App\Support\SubmittalPermission;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+
+/**
+ * Permission and lifecycle guards shared by every submittal endpoint.
+ */
+final class SubmittalAccess
+{
+    public function require(Request $request, string $permission): void
+    {
+        abort_unless($request->user()->hasPermissionTo($permission), 403);
+    }
+
+    /**
+     * Any global submittal permission allows a record to be viewed.
+     */
+    public function requireView(Request $request): void
+    {
+        $allowed = collect(SubmittalPermission::viewScopes())
+            ->contains(fn (string $permission): bool => $request->user()->hasPermissionTo($permission));
+
+        abort_unless($allowed, 403);
+    }
+
+    public function has(Request $request, string $permission): bool
+    {
+        return $request->user()->hasPermissionTo($permission);
+    }
+
+    public function requireNotActioned(Model $record, bool $actionRoute): void
+    {
+        abort_if($record->actioned_at, 422, $actionRoute
+            ? 'Actioned submittals cannot be actioned again.'
+            : 'Actioned submittals cannot be edited.');
+    }
+}
