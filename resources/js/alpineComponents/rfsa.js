@@ -314,7 +314,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         patchAttachment(attachment, action) {
-            if (String(attachment.attachable_type) !== 'rfsa') {
+            if (String(attachment.attachable_type) !== 'submittal') {
                 return;
             }
 

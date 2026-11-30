@@ -380,7 +380,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         patchAttachment(attachment, action) {
-            if (String(attachment.attachable_type) !== 'tr') {
+            if (String(attachment.attachable_type) !== 'submittal') {
                 return;
             }
 

@@ -231,7 +231,7 @@
                                                     <td>
                                                         <div class="flex flex-col items-end gap-2">
                                                             <template x-if="tr.can_view_attachment">
-                                                                <div x-data="{ attachable: tr, attachable_type: 'tr' }">
+                                                                <div x-data="{ attachable: tr, attachable_type: 'submittal' }">
                                                                     @include('includes.attachments-list')
                                                                 </div>
                                                             </template>
@@ -273,7 +273,7 @@
                                                     <td>
                                                         <div class="flex flex-col items-end gap-2">
                                                             <template x-if="ir.can_view_attachment">
-                                                                <div x-data="{ attachable: ir, attachable_type: 'ir' }">
+                                                                <div x-data="{ attachable: ir, attachable_type: 'submittal' }">
                                                                     @include('includes.attachments-list')
                                                                 </div>
                                                             </template>
@@ -315,7 +315,7 @@
                                                     <td>
                                                         <div class="flex flex-col items-end gap-2">
                                                             <template x-if="rfssa.can_view_attachment">
-                                                                <div x-data="{ attachable: rfssa, attachable_type: 'rfssa' }">
+                                                                <div x-data="{ attachable: rfssa, attachable_type: 'submittal' }">
                                                                     @include('includes.attachments-list')
                                                                 </div>
                                                             </template>
@@ -357,7 +357,7 @@
                                                     <td>
                                                         <div class="flex flex-col items-end gap-2">
                                                             <template x-if="rfsa.can_view_attachment">
-                                                                <div x-data="{ attachable: rfsa, attachable_type: 'rfsa' }">
+                                                                <div x-data="{ attachable: rfsa, attachable_type: 'submittal' }">
                                                                     @include('includes.attachments-list')
                                                                 </div>
                                                             </template>
@@ -399,7 +399,7 @@
                                                     <td>
                                                         <div class="flex flex-col items-end gap-2">
                                                             <template x-if="mir.can_view_attachment">
-                                                                <div x-data="{ attachable: mir, attachable_type: 'mir' }">
+                                                                <div x-data="{ attachable: mir, attachable_type: 'submittal' }">
                                                                     @include('includes.attachments-list')
                                                                 </div>
                                                             </template>
