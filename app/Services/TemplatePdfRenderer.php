@@ -4,7 +4,7 @@ namespace App\Services;
 
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Storage;
 use setasign\Fpdi\Tcpdf\Fpdi;
 
 /**
@@ -105,6 +105,10 @@ class TemplatePdfRenderer
             $this->drawComments($pdf, $data['comments'], $model->{$config['comments_attribute']});
         }
 
+        foreach ($config['images'] ?? [] as $image) {
+            $this->drawImage($pdf, $image, $model);
+        }
+
         return $pdf->Output('', 'S');
     }
 
@@ -140,7 +144,8 @@ class TemplatePdfRenderer
                 $box['h'],
                 $this->resolveValue($model, $valueMap[$key]),
                 $fontSize,
-                in_array($key, $data['centered'], true) ? 'C' : 'L'
+                in_array($key, $data['centered'], true) ? 'C' : 'L',
+                (bool) ($box['fill'] ?? false)
             );
         }
     }
@@ -295,7 +300,8 @@ class TemplatePdfRenderer
         float $h,
         mixed $value,
         float $fontSize = 8,
-        string $align = 'L'
+        string $align = 'L',
+        bool $fill = false
     ): void {
         if ($value === null) {
             return;
@@ -307,6 +313,10 @@ class TemplatePdfRenderer
             return;
         }
 
+        if ($fill) {
+            $pdf->SetFillColor(255, 255, 255);
+        }
+
         $pdf->SetFont('helvetica', '', $fontSize);
         $pdf->MultiCell(
             $w,
@@ -314,7 +324,7 @@ class TemplatePdfRenderer
             $text,
             0,
             $align,
-            false,
+            $fill,
             1,
             $x,
             $y,
@@ -350,6 +360,46 @@ class TemplatePdfRenderer
         }
 
         return $value;
+    }
+
+    private function drawImage(Fpdi $pdf, array $image, Model $model): void
+    {
+        $path = trim((string) data_get($model, $image['attribute'] ?? ''));
+
+        if ($path === '') {
+            return;
+        }
+
+        $disk = $image['disk'] ?? 'public';
+        $storage = Storage::disk($disk);
+
+        if (! $storage->exists($path)) {
+            return;
+        }
+
+        $absolutePath = $storage->path($path);
+
+        if (! is_file($absolutePath)) {
+            return;
+        }
+
+        $pdf->Image(
+            $absolutePath,
+            (float) $image['x'],
+            (float) $image['y'],
+            (float) ($image['w'] ?? 0),
+            (float) ($image['h'] ?? 0),
+            '',
+            '',
+            '',
+            false,
+            300,
+            '',
+            false,
+            false,
+            0,
+            'CM'
+        );
     }
 
     /**

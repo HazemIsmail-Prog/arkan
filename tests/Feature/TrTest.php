@@ -1,10 +1,10 @@
 <?php
 
 use App\Models\Company;
-use Database\Seeders\PermissionSeeder;
 use App\Models\Permission;
 use App\Models\Tr;
 use App\Models\User;
+use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Storage;
 
 function createTrCompany(): Company
@@ -64,7 +64,7 @@ test('legacy submittal page urls redirect to submittals', function () {
     $user = createTrUser(['entry_submittals']);
 
     foreach (['tr', 'ir', 'rfssa', 'rfsa', 'mir'] as $type) {
-        $this->actingAs($user)->get('/' . $type)->assertRedirect('/submittals');
+        $this->actingAs($user)->get('/'.$type)->assertRedirect('/submittals');
     }
 });
 
@@ -237,7 +237,7 @@ test('new tr forms default to the next tr number and current date', function () 
         ->get('/submittals')
         ->assertOk()
         ->assertSee('window.trNextNumber = "002"', false)
-        ->assertSee('window.trCurrentDate = "' . now()->toDateString() . '"', false);
+        ->assertSee('window.trCurrentDate = "'.now()->toDateString().'"', false);
 });
 
 test('tr validation errors include the invalid fields', function () {
@@ -267,7 +267,11 @@ test('the global submittal permissions are seeded', function () {
 
 test('a tr can be created with items and a generated pdf attachment', function () {
     Storage::fake('s3');
+    Storage::fake('public');
+
     $user = createTrUser(['entry_submittals']);
+    $user->forceFill(['signature_path' => 'signatures/test/signature.png'])->save();
+    Storage::disk('public')->put('signatures/test/signature.png', base64_decode('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='));
 
     $response = $this->actingAs($user)->postJson('/tr', trPayload())->assertCreated();
 

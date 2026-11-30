@@ -1,5 +1,11 @@
 <?php
 
+use App\Models\Ir;
+use App\Models\Mir;
+use App\Models\Rfsa;
+use App\Models\Rfssa;
+use App\Models\Tr;
+
 /*
 |--------------------------------------------------------------------------
 | Submittal document registry
@@ -19,11 +25,11 @@ return [
     'tr' => [
         'label' => 'TR',
         'names' => ['en' => 'TR', 'ar' => 'نموذج إرسال'],
-        'model' => App\Models\Tr::class,
+        'model' => Tr::class,
         'number_field' => 'tr_number',
         'prefix' => 'TR',
         'template_config' => 'tr-template',
-        'eager_load' => ['items'],
+        'eager_load' => ['items', 'creator', 'actioner'],
         'has_items' => true,
         'item_options_config' => 'tr-template.options',
         'item_enum_config' => [
@@ -57,7 +63,7 @@ return [
     'ir' => [
         'label' => 'IR',
         'names' => ['en' => 'IR', 'ar' => 'طلب الفحص'],
-        'model' => App\Models\Ir::class,
+        'model' => Ir::class,
         'number_field' => 'ir_number',
         'prefix' => 'IR',
         'template_config' => 'ir-template',
@@ -94,7 +100,7 @@ return [
     'rfssa' => [
         'label' => 'RFSSA',
         'names' => ['en' => 'RFSSA', 'ar' => 'طلب اعتماد مهندس الموقع'],
-        'model' => App\Models\Rfssa::class,
+        'model' => Rfssa::class,
         'number_field' => 'rfssa_number',
         'prefix' => 'RFSSA',
         'template_config' => 'rfssa-template',
@@ -128,7 +134,7 @@ return [
     'rfsa' => [
         'label' => 'RFSA',
         'names' => ['en' => 'RFSA', 'ar' => 'طلب اعتماد المقاول من الباطن'],
-        'model' => App\Models\Rfsa::class,
+        'model' => Rfsa::class,
         'number_field' => 'rfsa_number',
         'prefix' => 'RFSA',
         'template_config' => 'rfsa-template',
@@ -163,7 +169,7 @@ return [
     'mir' => [
         'label' => 'MIR',
         'names' => ['en' => 'MIR', 'ar' => 'طلب فحص المواد'],
-        'model' => App\Models\Mir::class,
+        'model' => Mir::class,
         'number_field' => 'mir_number',
         'prefix' => 'MIR',
         'template_config' => 'mir-template',
