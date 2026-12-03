@@ -99,13 +99,21 @@ trait HasSubmittalBehaviour
      */
     public function attachments()
     {
-        $query = $this->morphMany(Attachment::class, 'attachable');
+        $query = $this->allAttachments();
 
         if (! $this->hasSubmittalPermission('view_confidential_attachments')) {
             $query->where('is_confidential', false);
         }
 
-        return $query;
+        return $query->visibleTo(auth()->user());
+    }
+
+    /**
+     * Raw attachment relation used for internal writes and cleanup.
+     */
+    public function allAttachments()
+    {
+        return $this->morphMany(Attachment::class, 'attachable');
     }
 
     public function getCanUpdateAttribute()

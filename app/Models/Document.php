@@ -10,15 +10,24 @@ class Document extends Model
 
     public function attachments()
     {
-        if(!auth()->user()->hasPermissionTo('view_confidential_attachments')){
-            return $this->morphMany(Attachment::class, 'attachable')->where('is_confidential', false);
+        $query = $this->allAttachments()->visibleTo(auth()->user());
+
+        if (! auth()->user()?->hasPermissionTo('view_confidential_attachments')) {
+            $query->where('is_confidential', false);
         }
+
+        return $query;
+    }
+
+    public function allAttachments()
+    {
         return $this->morphMany(Attachment::class, 'attachable');
     }
 
     // permissions
 
-    public function getCanUpdateAttribute(){
+    public function getCanUpdateAttribute()
+    {
         return auth()->user()->hasPermissionTo('update_document');
     }
 

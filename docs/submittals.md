@@ -103,6 +103,10 @@ Each group renders as its own repeater in the shared form modal. Rows stay in th
 
 Each submittal has a nullable `description` column. It is entered through the shared form modal, stored beside `number`/`date` instead of inside `template_data`, and deliberately not rendered on the generated baked-form PDF. It is shown in the submittal listing and in the PDF report. `ir` already had a top-level schema description field, so that field supplies the same column and the shared form does not render a second description textarea.
 
+### Attachment visibility
+
+Attachments can be limited to selected companies from the upload/edit flyout. The `visible_companies` JSON column stores the allowed company IDs; `null` (the default) means every company can see the attachment, so existing attachments keep their previous visibility. Attachment listings and direct `/attachments/{encrypted_id}` downloads enforce this restriction alongside the confidential permission. Internal operations such as PDF regeneration and record deletion use the unfiltered `allAttachments()` relation so hidden files are still regenerated and cleaned up.
+
 ### Numbering
 
 The number input and the stored `submittals.number` column stay plain sequences, for example `001`. The sequence is generated per submittal type and continues from existing records.

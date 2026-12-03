@@ -15,7 +15,13 @@ document.addEventListener('alpine:init', () => {
                 notify_before: null,
                 file: null,
                 is_confidential: false,
+                visible_to_all: true,
+                visible_companies: [],
             };
+        },
+
+        get companies() {
+            return window.attachmentCompanies || [];
         },
 
         resetForm() {
@@ -40,7 +46,15 @@ document.addEventListener('alpine:init', () => {
         },
 
         showEditFormModal(attachment) {
-            Alpine.store('attachments').form = { ...attachment };
+            const visibleCompanies = Array.isArray(attachment.visible_companies)
+                ? attachment.visible_companies.map((id) => Number(id))
+                : [];
+
+            Alpine.store('attachments').form = {
+                ...attachment,
+                visible_to_all: visibleCompanies.length === 0,
+                visible_companies: visibleCompanies,
+            };
             Flux.modal('attachment-form-modal').show();
         },
 
@@ -50,6 +64,20 @@ document.addEventListener('alpine:init', () => {
             } else {
                 Alpine.store('attachments').storeAttachment();
             }
+        },
+
+        appendVisibility(formData) {
+            const form = Alpine.store('attachments').form;
+
+            formData.append('visible_to_all', form.visible_to_all ? 1 : 0);
+
+            if (form.visible_to_all) {
+                return;
+            }
+
+            (form.visible_companies || []).forEach((companyId) => {
+                formData.append('visible_companies[]', companyId);
+            });
         },
 
         storeAttachment() {
@@ -67,6 +95,7 @@ document.addEventListener('alpine:init', () => {
             formData.append('attachable_type', Alpine.store('attachments').form.attachable_type);
             formData.append('attachable_id', Alpine.store('attachments').form.attachable_id);
             formData.append('is_confidential', Alpine.store('attachments').form.is_confidential ? 1 : 0);
+            Alpine.store('attachments').appendVisibility(formData);
             axios.post('/attachments', formData, {
                 headers: {
                     'Content-Type': 'multipart/form-data'
@@ -99,6 +128,7 @@ document.addEventListener('alpine:init', () => {
             formData.append('attachable_type', Alpine.store('attachments').form.attachable_type);
             formData.append('attachable_id', Alpine.store('attachments').form.attachable_id);
             formData.append('is_confidential', Alpine.store('attachments').form.is_confidential ? 1 : 0);
+            Alpine.store('attachments').appendVisibility(formData);
             formData.append('_method', 'PUT');
 
             axios.post(`/attachments/${Alpine.store('attachments').form.id}`, formData, {

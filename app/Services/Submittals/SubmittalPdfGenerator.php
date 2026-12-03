@@ -34,7 +34,7 @@ final class SubmittalPdfGenerator
             return;
         }
 
-        $record->attachments()->create([
+        $record->allAttachments()->create([
             'description_en' => $description,
             'description_ar' => $description,
             'path' => $path,
@@ -58,7 +58,7 @@ final class SubmittalPdfGenerator
             SubmittalNumber::legacyFilenameStem($number, $definition->prefix)
         );
 
-        return $record->attachments()
+        return $record->allAttachments()
             ->where(function ($query) use ($base, $legacy): void {
                 $query->where('path', $base.'.pdf')
                     ->orWhere('path', 'like', $base.'-Rev-%.pdf')

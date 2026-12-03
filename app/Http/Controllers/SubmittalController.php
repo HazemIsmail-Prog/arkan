@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Company;
 use App\Services\Submittals\SubmittalAccess;
 use App\Services\Submittals\SubmittalListing;
 use App\Services\Submittals\SubmittalPayload;
@@ -54,7 +55,10 @@ class SubmittalController extends Controller
             return $this->listing->paginate($request, $definition);
         }
 
-        return view('pages.submittals', $this->listing->pageDataFor($definition->type));
+        return view('pages.submittals', array_merge(
+            $this->listing->pageDataFor($definition->type),
+            ['companies' => Company::options()]
+        ));
     }
 
     /**

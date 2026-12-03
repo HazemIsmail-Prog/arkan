@@ -7,13 +7,16 @@ use App\Services\AttachmentService;
 use App\Support\AttachmentTypes;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class AttachmentController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         if (request()->wantsJson()) {
-            $attachments = Attachment::all();
+            $attachments = Attachment::query()
+                ->visibleTo($request->user())
+                ->get();
 
             return response()->json($attachments);
         }
@@ -32,7 +35,11 @@ class AttachmentController extends Controller
             'attachable_type' => 'required|string|max:255',
             'attachable_id' => 'required|integer',
             'is_confidential' => 'nullable|boolean',
+            'visible_to_all' => 'nullable|boolean',
+            'visible_companies' => 'nullable|array',
+            'visible_companies.*' => 'integer|exists:companies,id',
         ]);
+        $validated = $this->withVisibility($request, $validated);
         $validated['path'] = AttachmentService::saveToDisk($request->file('file'), $validated['attachable_id'], $validated['attachable_type']);
         $attachment = Attachment::create($validated);
 
@@ -48,7 +55,12 @@ class AttachmentController extends Controller
             'notify_before' => 'nullable|integer',
             'file' => ['nullable', 'file', AttachmentTypes::rule(), 'exclude'],
             'is_confidential' => 'nullable|boolean',
+            'visible_to_all' => 'nullable|boolean',
+            'visible_companies' => 'nullable|array',
+            'visible_companies.*' => 'integer|exists:companies,id',
         ]);
+        $validated = $this->withVisibility($request, $validated);
+
         if ($request->hasFile('file')) {
             AttachmentService::deleteFromDisk($attachment->path);
             $validated['path'] = AttachmentService::saveToDisk($request->file('file'), $attachment->attachable_id, $attachment->attachable_type);
@@ -86,10 +98,49 @@ class AttachmentController extends Controller
     {
 
         $decrypted_attachment = Attachment::find(decrypt($encrypted_id));
+        abort_if(! $decrypted_attachment, 404);
+
+        if (! $decrypted_attachment->isVisibleTo($request->user())) {
+            abort(403, 'Unauthorized action.');
+        }
+
         if (! $request->user()->hasPermissionTo('view_confidential_attachments') && $decrypted_attachment->is_confidential) {
             abort(403, 'Unauthorized action.');
         }
 
         return Storage::disk('s3')->response($decrypted_attachment->path);
+    }
+
+    /**
+     * Normalise the requested company visibility into a single column value.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function withVisibility(Request $request, array $validated): array
+    {
+        $visibleToAll = filter_var(
+            $request->input('visible_to_all', true),
+            FILTER_VALIDATE_BOOLEAN
+        );
+
+        $companyIds = collect($request->input('visible_companies', []))
+            ->map(fn ($id): int => (int) $id)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        if (! $visibleToAll && $companyIds === []) {
+            throw ValidationException::withMessages([
+                'visible_companies' => __('Select at least one company.'),
+            ]);
+        }
+
+        unset($validated['visible_to_all'], $validated['visible_companies']);
+
+        $validated['visible_companies'] = $visibleToAll ? null : $companyIds;
+
+        return $validated;
     }
 }

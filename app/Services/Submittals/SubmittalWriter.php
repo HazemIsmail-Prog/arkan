@@ -61,7 +61,7 @@ final class SubmittalWriter
     public function delete(Model $record): JsonResponse
     {
         return $this->transaction(function () use ($record): JsonResponse {
-            foreach ($record->attachments()->get() as $attachment) {
+            foreach ($record->allAttachments()->get() as $attachment) {
                 AttachmentService::deleteFromDisk($attachment->path);
                 $attachment->delete();
             }
