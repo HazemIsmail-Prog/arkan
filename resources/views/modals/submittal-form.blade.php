@@ -5,6 +5,8 @@
     $itemFields = collect($schema['items']['fields'] ?? [])
         ->filter(fn (array $field): bool => ($field['context'] ?? '') === 'entry')
         ->values();
+    $itemFieldsByKey = $itemFields->keyBy('key');
+    $itemGroups = $schema['items']['groups'] ?? [];
     $hasItems = (bool) ($schema['has_items'] ?? false);
 @endphp
 
@@ -36,7 +38,6 @@
                     $key = $field['key'];
                     $labelText = __($field['label']['en'] ?? $key);
                     $inputType = $field['input_type'] ?? 'text';
-                    $required = $field['required'] ? 'required' : '';
                     $options = $field['options'] ?? [];
                     $isWide = in_array($inputType, ['textarea', 'multiselect'], true);
                 @endphp
@@ -69,14 +70,79 @@
                             <p class="mt-1 text-xs text-red-600 dark:text-red-400" x-show="errorFor('{{ $key }}')" x-text="errorFor('{{ $key }}')"></p>
                         </flux:field>
                     @else
-                        <flux:input x-model="form.{{ $key }}" type="{{ $inputType === 'date' ? 'date' : 'text' }}" label="{{ $labelText }}" :required="$field['required']" />
+                        <flux:input x-model="form.{{ $key }}" type="{{ $inputType === 'date' ? 'date' : ($inputType === 'number' ? 'number' : 'text') }}" label="{{ $labelText }}" :required="$field['required']" />
                         <p class="mt-1 text-xs text-red-600 dark:text-red-400" x-show="errorFor('{{ $key }}')" x-text="errorFor('{{ $key }}')"></p>
                     @endif
                 </div>
             @endforeach
         </div>
 
-        @if ($hasItems)
+        @if ($hasItems && $itemGroups !== [])
+            @foreach ($itemGroups as $groupKey => $group)
+                @php
+                    $groupLabel = __($group['label']['en'] ?? $groupKey);
+                    $groupFields = collect($group['fields'] ?? [])
+                        ->map(fn (string $fieldKey) => $itemFieldsByKey->get($fieldKey))
+                        ->filter()
+                        ->values();
+                @endphp
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <flux:heading size="sm">{{ $groupLabel }}</flux:heading>
+                        <flux:button type="button" size="sm" variant="outline" @click="addItem('{{ $groupKey }}')" x-bind:disabled="groupIsFull('{{ $groupKey }}')">
+                            {{ __('Add Row') }}
+                        </flux:button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full text-sm">
+                            <thead>
+                                <tr>
+                                    <th class="px-2 py-1 text-left">#</th>
+                                    @foreach ($groupFields as $field)
+                                        <th class="px-2 py-1 text-left">{{ __($field['label']['en'] ?? $field['key']) }}</th>
+                                    @endforeach
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="entry in itemsForGroup('{{ $groupKey }}')" :key="entry.item.id || ('{{ $groupKey }}-' + entry.index)">
+                                    <tr class="align-top">
+                                        <td class="px-2 py-1" x-text="groupItemNumber('{{ $groupKey }}', entry.index)"></td>
+                                        @foreach ($groupFields as $field)
+                                            @php
+                                                $key = $field['key'];
+                                                $inputType = $field['input_type'] ?? 'text';
+                                                $options = $field['options'] ?? [];
+                                            @endphp
+                                            <td class="px-2 py-1">
+                                                @if ($inputType === 'textarea')
+                                                    <flux:textarea x-model="entry.item.{{ $key }}" rows="2" />
+                                                @elseif ($inputType === 'select')
+                                                    <flux:select x-model="entry.item.{{ $key }}">
+                                                        <option value="">-</option>
+                                                        @foreach ($options as $value => $optionLabel)
+                                                            <option value="{{ $value }}">{{ __($optionLabel) }}</option>
+                                                        @endforeach
+                                                    </flux:select>
+                                                @else
+                                                    <flux:input x-model="entry.item.{{ $key }}" type="{{ $inputType === 'number' ? 'number' : 'text' }}" />
+                                                @endif
+                                                <p class="mt-1 text-xs text-red-600 dark:text-red-400" x-show="errorFor('items.' + entry.index + '.{{ $key }}')" x-text="errorFor('items.' + entry.index + '.{{ $key }}')"></p>
+                                            </td>
+                                        @endforeach
+                                        <td class="px-2 py-1">
+                                            <flux:button type="button" size="xs" variant="danger" @click="removeItem(entry.index)">{{ __('Remove') }}</flux:button>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="mt-1 text-xs text-red-600 dark:text-red-400" x-show="groupItemError('{{ $groupKey }}')" x-text="groupItemError('{{ $groupKey }}')"></p>
+                </div>
+            @endforeach
+            <p class="mt-1 text-xs text-red-600 dark:text-red-400" x-show="errorFor('items')" x-text="errorFor('items')"></p>
+        @elseif ($hasItems)
             <div class="flex items-center justify-between">
                 <flux:heading size="sm">{{ __('Items') }}</flux:heading>
                 <flux:button type="button" size="sm" variant="outline" @click="addItem">{{ __('Add Item') }}</flux:button>
@@ -113,7 +179,7 @@
                                                 @endforeach
                                             </flux:select>
                                         @else
-                                            <flux:input x-model="form.items[index].{{ $key }}" />
+                                            <flux:input x-model="form.items[index].{{ $key }}" type="{{ $inputType === 'number' ? 'number' : 'text' }}" />
                                         @endif
                                         <p class="mt-1 text-xs text-red-600 dark:text-red-400" x-show="errorFor('items.' + index + '.{{ $key }}')" x-text="errorFor('items.' + index + '.{{ $key }}')"></p>
                                     </td>

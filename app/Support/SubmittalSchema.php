@@ -108,6 +108,7 @@ final class SubmittalSchema
             actionFields: $this->fieldKeys($type, SubmittalFieldContext::Action),
             actionItemFields: $this->itemFieldKeys($type, SubmittalFieldContext::Action),
             eagerLoad: $meta['eager_load'] ?? ['creator', 'actioner'],
+            revisionable: (bool) ($meta['revisionable'] ?? true),
         );
     }
 
@@ -192,7 +193,31 @@ final class SubmittalSchema
             $values['items'] = [];
         }
 
+        foreach ($this->itemTotals($type) as $key => $total) {
+            $values[$key] = 0;
+        }
+
         return $values;
+    }
+
+    /**
+     * Group metadata for types whose items are split across tables.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function itemGroups(string $type): array
+    {
+        return $this->itemSchema($type)['groups'] ?? [];
+    }
+
+    /**
+     * Derived item totals declared by the schema.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function itemTotals(string $type): array
+    {
+        return $this->itemSchema($type)['totals'] ?? [];
     }
 
     /**
@@ -237,6 +262,7 @@ final class SubmittalSchema
             ->all();
 
         $meta = $this->meta($type);
+        $definition = $this->definition($type);
 
         return [
             'type' => $type,
@@ -244,10 +270,14 @@ final class SubmittalSchema
             'prefix' => $meta['prefix'] ?? strtoupper($type),
             'number_field' => $meta['number_field'] ?? $type.'_number',
             'has_items' => $this->hasItems($type),
+            'action_enabled' => $definition->isActionable(),
+            'revision_enabled' => $definition->revisionable,
             'fields' => $fields,
             'items' => [
                 'required' => (bool) ($this->itemSchema($type)['required'] ?? false),
                 'max' => (int) ($this->itemSchema($type)['max'] ?? 0),
+                'group_field' => $this->itemSchema($type)['group_field'] ?? null,
+                'groups' => $this->itemGroups($type),
                 'fields' => $itemFields,
             ],
             'options' => $this->options($type),

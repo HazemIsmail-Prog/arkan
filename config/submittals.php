@@ -50,4 +50,11 @@ return [
         'schema' => 'submittal-schemas.mir',
     ],
 
+    'dr' => [
+        'label' => 'DR',
+        'names' => ['en' => 'DR', 'ar' => 'التقرير اليومي للمقاول'],
+        'model' => Submittal::class,
+        'schema' => 'submittal-schemas.dr',
+    ],
+
 ];

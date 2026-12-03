@@ -173,9 +173,9 @@ test('an rfsa can be created with a generated pdf attachment', function () {
 
     $attachment = $rfsa->attachments()->sole();
     Storage::disk('s3')->assertExists($attachment->path);
-    expect($attachment->path)->toBe('attachments/rfsa/RFSA-006-Rev-00.pdf')
-        ->and($attachment->description_en)->toBe('RFSA-006-Rev-00')
-        ->and($attachment->description_ar)->toBe('RFSA-006-Rev-00')
+    expect($attachment->path)->toBe('attachments/rfsa/RFSA-ARKAN-BP1-UP-2026-006.pdf')
+        ->and($attachment->description_en)->toBe('RFSA-ARKAN-BP1-UP-2026-006')
+        ->and($attachment->description_ar)->toBe('RFSA-ARKAN-BP1-UP-2026-006')
         ->and(Storage::disk('s3')->get($attachment->path))->toStartWith('%PDF');
 });
 
@@ -197,10 +197,10 @@ test('updating an rfsa regenerates the pdf without creating duplicate generated 
 
     $generatedAttachment = $rfsa->attachments()->sole();
     $newPath = $generatedAttachment->path;
-    expect($oldPath)->toBe('attachments/rfsa/RFSA-006-Rev-00.pdf')
-        ->and($newPath)->toBe('attachments/rfsa/RFSA-006-Rev-01.pdf')
-        ->and($generatedAttachment->description_en)->toBe('RFSA-006-Rev-01')
-        ->and($generatedAttachment->description_ar)->toBe('RFSA-006-Rev-01');
+    expect($oldPath)->toBe('attachments/rfsa/RFSA-ARKAN-BP1-UP-2026-006.pdf')
+        ->and($newPath)->toBe('attachments/rfsa/RFSA-ARKAN-BP1-UP-2026-006-Rev-01.pdf')
+        ->and($generatedAttachment->description_en)->toBe('RFSA-ARKAN-BP1-UP-2026-006-Rev-01')
+        ->and($generatedAttachment->description_ar)->toBe('RFSA-ARKAN-BP1-UP-2026-006-Rev-01');
     Storage::disk('s3')->assertMissing($oldPath);
     Storage::disk('s3')->assertExists($newPath);
 });

@@ -5,6 +5,8 @@ namespace App\Services\Submittals;
 use App\Services\AttachmentService;
 use App\Services\TemplatePdfRenderer;
 use App\Support\SubmittalDefinition;
+use App\Support\SubmittalNumber;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -41,15 +43,28 @@ final class SubmittalPdfGenerator
 
     private function generatedAttachment(SubmittalDefinition $definition, Model $record): ?Model
     {
-        $number = $this->sanitizeFilenamePart(data_get($record, $definition->numberField), '000');
-        $pattern = sprintf(
-            'attachments/%s/%s-%s-Rev-%%.pdf',
+        $number = data_get($record, $definition->numberField);
+        $date = data_get($record, 'date');
+        $year = $date instanceof DateTimeInterface ? (int) $date->format('Y') : null;
+
+        $base = sprintf(
+            'attachments/%s/%s',
             $definition->type,
-            $definition->prefix,
-            $number
+            SubmittalNumber::filenameStem($number, $definition->prefix, $year)
+        );
+        $legacy = sprintf(
+            'attachments/%s/%s',
+            $definition->type,
+            SubmittalNumber::legacyFilenameStem($number, $definition->prefix)
         );
 
-        return $record->attachments()->where('path', 'like', $pattern)->first();
+        return $record->attachments()
+            ->where(function ($query) use ($base, $legacy): void {
+                $query->where('path', $base.'.pdf')
+                    ->orWhere('path', 'like', $base.'-Rev-%.pdf')
+                    ->orWhere('path', 'like', $legacy.'-Rev-%.pdf');
+            })
+            ->first();
     }
 
     private function replaceExisting(Model $attachment, string $path, string $description): void
@@ -66,12 +81,5 @@ final class SubmittalPdfGenerator
         if ($oldPath && $oldPath !== $path) {
             AttachmentService::deleteFromDisk($oldPath);
         }
-    }
-
-    private function sanitizeFilenamePart(mixed $value, string $fallback): string
-    {
-        $value = preg_replace('/[^A-Za-z0-9._-]+/', '-', trim((string) $value)) ?? '';
-
-        return trim($value, '-_.') ?: $fallback;
     }
 }

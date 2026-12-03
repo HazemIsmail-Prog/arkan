@@ -29,7 +29,7 @@ final class SubmittalPayload
         return [
             'type' => $definition->type,
             'number' => $validated[$definition->numberField],
-            'revision' => $validated['revision'],
+            'revision' => $validated['revision'] ?? '00',
             'date' => $validated['date'],
             'template_data' => $this->templateData->entry($definition, $validated),
             'created_by' => $request->user()->id,

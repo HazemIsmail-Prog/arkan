@@ -17,6 +17,7 @@ import './alpineComponents/equipment';
 import './alpineComponents/tr';
 import './alpineComponents/ir';
 import './alpineComponents/mir';
+import './alpineComponents/dr';
 import './alpineComponents/rfsa';
 import './alpineComponents/rfssa';
 import './alpineComponents/submittals';

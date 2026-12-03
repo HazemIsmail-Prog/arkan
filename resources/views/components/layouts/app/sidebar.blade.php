@@ -36,11 +36,11 @@
                         <flux:navlist.item icon="users" :href="route('equipment.index')" :current="request()->routeIs('equipment.index')" wire:navigate>{{ __('Equipment') }}</flux:navlist.item>
                     @endif
                     @if(collect(\App\Support\SubmittalPermission::viewScopes())->contains(fn ($permission) => auth()->user()->hasPermissionTo($permission)))
-                        @php($unactionedSubmittalsCount = \App\Models\Submittal::whereNull('actioned_at')->count())
+                        @php($unactionedSubmittalsCount = array_sum(app(\App\Services\Submittals\SubmittalListing::class)->unactionedCounts()))
                         <flux:navlist.item
                             icon="folder-open"
                             :href="route('submittals.index')"
-                            :current="request()->routeIs('submittals.*') || request()->routeIs('tr.*') || request()->routeIs('ir.*') || request()->routeIs('rfssa.*') || request()->routeIs('rfsa.*') || request()->routeIs('mir.*')"
+                            :current="request()->routeIs('submittals.*') || request()->routeIs('tr.*') || request()->routeIs('ir.*') || request()->routeIs('rfssa.*') || request()->routeIs('rfsa.*') || request()->routeIs('mir.*') || request()->routeIs('dr.*')"
                             wire:navigate
                             x-data="{ count: {{ $unactionedSubmittalsCount }} }"
                             x-on:submittal-counts-updated.window="count = $event.detail.total"

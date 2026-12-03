@@ -3,9 +3,11 @@
 namespace App\Services;
 
 use App\Support\SubmittalDefinition;
+use App\Support\SubmittalNumber;
 use App\Support\SubmittalSchema;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use setasign\Fpdi\Tcpdf\Fpdi;
 
@@ -95,7 +97,7 @@ class TemplatePdfRenderer
         foreach ($config['marks'] ?? [] as $mark) {
             $this->drawMark(
                 $pdf,
-                $data['marks'],
+                $config[$mark['boxes']] ?? [],
                 data_get($model, $mark['attribute']),
                 (bool) ($mark['multiple'] ?? false)
             );
@@ -117,10 +119,14 @@ class TemplatePdfRenderer
      */
     public static function filename(SubmittalDefinition $definition, Model $model): string
     {
-        $number = self::sanitizeFilenamePart(data_get($model, $definition->numberField), '000');
-        $revision = self::sanitizeFilenamePart($model->revision, '0');
+        $date = data_get($model, 'date');
 
-        return "{$definition->prefix}-{$number}-Rev-{$revision}.pdf";
+        return SubmittalNumber::filename(
+            data_get($model, $definition->numberField),
+            $model->revision,
+            $definition->prefix,
+            $date instanceof DateTimeInterface ? (int) $date->format('Y') : null
+        );
     }
 
     private function drawFields(Fpdi $pdf, array $data, array $valueMap, Model $model): void
@@ -176,20 +182,43 @@ class TemplatePdfRenderer
     {
         $rows = $config['rows'];
         $items = data_get($model, $rows['relation']);
-        $items = collect(is_array($items) ? $items : [])->sortBy('sort_order')->take($rows['max'])->values();
+        $items = collect(is_array($items) ? $items : [])->sortBy('sort_order')->values();
 
-        $options = $config[$rows['options']] ?? [];
-        $centered = $rows['centered'] ?? [];
+        if (! empty($rows['blocks'])) {
+            return collect($rows['blocks'])
+                ->flatMap(fn (array $block): array => $this->buildRowBlock($config, $items, $rows, $block))
+                ->all();
+        }
+
+        return $this->buildRowBlock($config, $items, $rows, $rows);
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $items
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildRowBlock(array $config, Collection $items, array $rows, array $block): array
+    {
+        $groupField = $block['group_field'] ?? null;
+
+        $blockItems = $groupField
+            ? $items->where($groupField, $block['group'] ?? null)
+            : $items;
+
+        $blockItems = $blockItems->take($block['max'] ?? $rows['max'] ?? PHP_INT_MAX)->values();
+
+        $options = $config[$block['options'] ?? $rows['options'] ?? ''] ?? [];
+        $centered = $block['centered'] ?? $rows['centered'] ?? [];
         $cells = [];
 
-        foreach ($config[$rows['y']] as $index => $y) {
-            if (! isset($items[$index])) {
+        foreach ($config[$block['y'] ?? $rows['y']] as $index => $y) {
+            if (! isset($blockItems[$index])) {
                 continue;
             }
 
-            $item = $items[$index];
+            $item = $blockItems[$index];
 
-            foreach ($config[$rows['columns']] as $key => $column) {
+            foreach ($config[$block['columns'] ?? $rows['columns']] as $key => $column) {
                 $value = data_get($item, $key);
                 $align = in_array($key, $centered, true) ? 'C' : 'L';
 
@@ -203,9 +232,9 @@ class TemplatePdfRenderer
                     'x' => $column['x'],
                     'y' => $y,
                     'w' => $column['w'],
-                    'h' => $config[$rows['height']],
+                    'h' => $config[$block['height'] ?? $rows['height']],
                     'value' => $value,
-                    'font_size' => (float) ($rows['font_size'] ?? 8),
+                    'font_size' => (float) ($block['font_size'] ?? $rows['font_size'] ?? 8),
                     'align' => $align,
                 ];
             }
@@ -420,12 +449,5 @@ class TemplatePdfRenderer
         }
 
         return ['', '', ''];
-    }
-
-    private static function sanitizeFilenamePart(mixed $value, string $fallback): string
-    {
-        $value = preg_replace('/[^A-Za-z0-9._-]+/', '-', trim((string) $value)) ?? '';
-
-        return trim($value, '-_.') ?: $fallback;
     }
 }

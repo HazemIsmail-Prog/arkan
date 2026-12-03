@@ -79,6 +79,44 @@ Rules of thumb:
 
 Set `meta.has_items` to `true` and add an `items` section. Its `fields` use the same shape, plus a `pdf.column` key for row placement. Mark approver-owned item fields with `context = 'action'`.
 
+### Grouped repeatable items
+
+A type can split its items into separate repeaters (for example Staff and Labour). Add a hidden discriminator field and describe the groups under `items`:
+
+```php
+'items' => [
+    'group_field' => 'group',
+    'groups' => [
+        'staff' => ['label' => ['en' => "Main Contractor's Staff"], 'fields' => ['profession', 'no'], 'max' => 26],
+        'labour' => ['label' => ['en' => "Main Contractor's Labour"], 'fields' => ['profession', 'no', 'description', 'description_no'], 'max' => 26],
+    ],
+    'totals' => [
+        'staff_total' => ['group' => 'staff', 'fields' => ['no']],
+        'labour_total' => ['group' => 'labour', 'fields' => ['no', 'description_no']],
+    ],
+],
+```
+
+Each group renders as its own repeater in the shared form modal. Rows stay in the flat `template_data.items` array with the discriminator value, and the group `max` is enforced by `SubmittalRequestValidator`. `totals` are recalculated by `SubmittalItemBuilder` and stored in `template_data`.
+
+### Numbering
+
+The number input and the stored `submittals.number` column stay plain sequences, for example `001`. The sequence is generated per submittal type and continues from existing records.
+
+Generated PDF attachments are named with the full document number configured in `config/submittal-numbering.php`, with slashes replaced so the file stays in one folder:
+
+```text
+TR-ARKAN-BP1-UP-2026-001.pdf
+TR-ARKAN-BP1-UP-2026-001-Rev-01.pdf
+```
+
+`SubmittalNumber::filename()` builds the filename from the stored sequence, the type prefix, the record date's year and the revision. `-Rev-XX` is only appended when the revision is not `00`. Existing attachments generated with the old `TR-006-Rev-00.pdf` convention are still found and replaced when a record is regenerated.
+
+### Types without action or revision
+
+Types such as `dr` are data-entry only. Set `action_field` and `approval_field` to `null`; `revisionable` defaults to `false` when no revision action exists. The `/action` endpoint returns 404, `can_action`/`can_revise` are false, unactioned counts are always zero, and the UI omits the action modal and revision controls.
+
+
 ## 3. Add the UI
 
 - Add the form modal under `resources/views/modals/`.

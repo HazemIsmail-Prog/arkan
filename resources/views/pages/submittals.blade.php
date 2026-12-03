@@ -10,12 +10,14 @@
         $activeType = $activeType ?? 'tr';
         $activeSchema = $submittalSchemas[$activeType] ?? [];
         $activeLabel = __($activeSchema['label'] ?? strtoupper($activeType));
+        $actionable = (bool) ($activeSchema['action_enabled'] ?? true);
         $tabs = [
             'tr' => ['label' => __('TR'), 'panel' => 'tr-tab-panel', 'heading' => __('Transmittal')],
             'ir' => ['label' => __('IR'), 'panel' => 'ir-tab-panel', 'heading' => __('Inspection Request')],
             'rfssa' => ['label' => __('RFSSA'), 'panel' => 'rfssa-tab-panel', 'heading' => __('Request for Site Specific Approval')],
             'rfsa' => ['label' => __('RFSA'), 'panel' => 'rfsa-tab-panel', 'heading' => __('Request for Sub-contractor Approval')],
             'mir' => ['label' => __('MIR'), 'panel' => 'mir-tab-panel', 'heading' => __('Material Inspection Request')],
+            'dr' => ['label' => __('DR'), 'panel' => 'dr-tab-panel', 'heading' => __("Contractor's Daily Report")],
         ];
     @endphp
     <script>
@@ -66,13 +68,14 @@
                         @elseif($activeType === 'rfssa') x-data="rfssaComponent()"
                         @elseif($activeType === 'rfsa') x-data="rfsaComponent()"
                         @elseif($activeType === 'mir') x-data="mirComponent()"
+                        @elseif($activeType === 'dr') x-data="drComponent()"
                         @endif
                         x-on:attachment-updated.window="handleAttachmentUpdatedEvent"
                         x-on:attachment-added.window="handleAttachmentAddedEvent"
                         x-on:attachment-deleted.window="handleAttachmentDeletedEvent"
                     >
                         @include('modals.submittal-form', ['type' => $activeType, 'label' => $activeLabel, 'schema' => $activeSchema])
-                        @if($actionSubmittals)
+                        @if($actionSubmittals && $actionable)
                             @include('modals.submittal-action-form', [
                                 'type' => $activeType,
                                 'label' => $activeLabel,
@@ -91,10 +94,12 @@
                                 <h3 class="text-lg font-semibold">
                                     {{ $tabs[$activeType]['heading'] }} <span class="text-gray-500 text-xs" x-text="total"></span>
                                 </h3>
-                                <span x-show="unactionedCount > 0" x-cloak class="inline-flex items-center rounded-full bg-red-100 px-2.5 py-1 text-xs font-medium text-red-700 dark:bg-red-900/40 dark:text-red-200">
-                                    <span x-text="unactionedCount"></span>
-                                    <span class="ms-1">{{ __('unactioned') }}</span>
-                                </span>
+                                @if($actionable)
+                                    <span x-show="unactionedCount > 0" x-cloak class="inline-flex items-center rounded-full bg-red-100 px-2.5 py-1 text-xs font-medium text-red-700 dark:bg-red-900/40 dark:text-red-200">
+                                        <span x-text="unactionedCount"></span>
+                                        <span class="ms-1">{{ __('unactioned') }}</span>
+                                    </span>
+                                @endif
                             </div>
                             @if($entrySubmittals)
                                 <flux:button variant="primary" @click="showCreateFormModal">
@@ -195,6 +200,18 @@
                                                         <span>{{ __('Unactioned only') }}</span>
                                                     </label>
                                                 </th>
+                                                <th><flux:button variant="outline" @click="clearFilters">{{ __('Clear Filters') }}</flux:button></th>
+                                            </tr>
+                                        @elseif($activeType === 'dr')
+                                            <tr>
+                                                <th>{{ __('DR #') }}</th><th>{{ __('Rev') }}</th><th>{{ __('Date') }}</th>
+                                                <th>{{ __('Created By') }}</th><th></th>
+                                            </tr>
+                                            <tr>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.dr_number" /></th>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
+                                                <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
+                                                <th></th>
                                                 <th><flux:button variant="outline" @click="clearFilters">{{ __('Clear Filters') }}</flux:button></th>
                                             </tr>
                                         @endif
@@ -405,6 +422,37 @@
                                                             </template>
                                                             <div class="flex gap-1 justify-end items-center">
                                                                 @include('includes.submittal-row-actions', ['record' => 'mir', 'onRevise' => 'showRevisionFormModal(mir)', 'onEdit' => 'showEditFormModal(mir)', 'onDelete' => 'deleteMir(mir)', 'deleting' => 'deleting === mir.id'])
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        @elseif($activeType === 'dr')
+                                            <template x-if="drs.length === 0"><tr><td colspan="5" class="text-center text-gray-400 py-8">{{ __('No DRs found.') }}</td></tr></template>
+                                            <template x-for="dr in drs" :key="dr.id + getLastUpdatedAttachment(dr)">
+                                                <tr>
+                                                    <td class="whitespace-nowrap" x-text="dr.dr_number"></td>
+                                                    <td x-text="dr.revision"></td>
+                                                    <td class="whitespace-nowrap" x-text="formatDate(dr.date)"></td>
+                                                    <td class="align-top">
+                                                        <div class="min-w-44 py-1">
+                                                            <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="dr.creator?.name || '—'"></div>
+                                                            <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500" x-text="dr.creator?.company_name || ''"></div>
+                                                            <div class="mt-2 flex flex-col text-xs text-zinc-500 dark:text-zinc-400">
+                                                                <span class="font-medium text-zinc-600 dark:text-zinc-300" x-text="formatDateOnly(dr.created_at)"></span>
+                                                                <span x-text="formatTimeOnly(dr.created_at)"></span>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <div class="flex flex-col items-end gap-2">
+                                                            <template x-if="dr.can_view_attachment">
+                                                                <div x-data="{ attachable: dr, attachable_type: 'submittal' }">
+                                                                    @include('includes.attachments-list')
+                                                                </div>
+                                                            </template>
+                                                            <div class="flex gap-1 justify-end items-center">
+                                                                @include('includes.submittal-row-actions', ['record' => 'dr', 'onRevise' => 'showRevisionFormModal(dr)', 'onEdit' => 'showEditFormModal(dr)', 'onDelete' => 'deleteDr(dr)', 'deleting' => 'deleting === dr.id'])
                                                             </div>
                                                         </div>
                                                     </td>

@@ -135,11 +135,12 @@ const submittalValidateValue = (value, rules) => {
 window.validateSubmittalForm = (form, type, mode = 'all') => {
     const rules = window.submittalValidationRulesFor(type, mode);
     const errors = {};
+    const items = Array.isArray(form.items) ? form.items : [];
 
     Object.entries(rules).forEach(([field, rule]) => {
         if (field.startsWith('items.*.')) {
             const itemField = field.slice('items.*.'.length);
-            (Array.isArray(form.items) ? form.items : []).forEach((item, index) => {
+            items.forEach((item, index) => {
                 const message = submittalValidateValue(item?.[itemField], rule);
 
                 if (message) {
@@ -150,12 +151,36 @@ window.validateSubmittalForm = (form, type, mode = 'all') => {
             return;
         }
 
+        if (field === 'items') {
+            const message = submittalValidateValue(items, rule);
+
+            if (message) {
+                errors.items = [message];
+            }
+
+            return;
+        }
+
         const message = submittalValidateValue(form[field], rule);
 
         if (message) {
             errors[field] = [message];
         }
     });
+
+    const itemSchema = window.submittalSchemaFor(type).items || {};
+    const groupField = itemSchema.group_field;
+
+    if (groupField) {
+        Object.entries(itemSchema.groups || {}).forEach(([groupKey, group]) => {
+            const max = Number(group.max || 0);
+            const count = items.filter((item) => (item?.[groupField] || 'staff') === groupKey).length;
+
+            if (max > 0 && count > max) {
+                errors[`items.${groupKey}`] = [`This section may not have more than ${max} rows.`];
+            }
+        });
+    }
 
     return errors;
 };

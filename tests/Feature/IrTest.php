@@ -176,9 +176,9 @@ test('an ir can be created with a generated pdf attachment', function () {
 
     $attachment = $ir->attachments()->sole();
     Storage::disk('s3')->assertExists($attachment->path);
-    expect($attachment->path)->toBe('attachments/ir/IR-006-Rev-00.pdf')
-        ->and($attachment->description_en)->toBe('IR-006-Rev-00')
-        ->and($attachment->description_ar)->toBe('IR-006-Rev-00')
+    expect($attachment->path)->toBe('attachments/ir/IR-ARKAN-BP1-UP-2026-006.pdf')
+        ->and($attachment->description_en)->toBe('IR-ARKAN-BP1-UP-2026-006')
+        ->and($attachment->description_ar)->toBe('IR-ARKAN-BP1-UP-2026-006')
         ->and(Storage::disk('s3')->get($attachment->path))->toStartWith('%PDF');
 });
 
@@ -200,10 +200,10 @@ test('updating an ir regenerates the pdf without creating duplicate generated at
 
     $generatedAttachment = $ir->attachments()->sole();
     $newPath = $generatedAttachment->path;
-    expect($oldPath)->toBe('attachments/ir/IR-006-Rev-00.pdf')
-        ->and($newPath)->toBe('attachments/ir/IR-006-Rev-01.pdf')
-        ->and($generatedAttachment->description_en)->toBe('IR-006-Rev-01')
-        ->and($generatedAttachment->description_ar)->toBe('IR-006-Rev-01');
+    expect($oldPath)->toBe('attachments/ir/IR-ARKAN-BP1-UP-2026-006.pdf')
+        ->and($newPath)->toBe('attachments/ir/IR-ARKAN-BP1-UP-2026-006-Rev-01.pdf')
+        ->and($generatedAttachment->description_en)->toBe('IR-ARKAN-BP1-UP-2026-006-Rev-01')
+        ->and($generatedAttachment->description_ar)->toBe('IR-ARKAN-BP1-UP-2026-006-Rev-01');
     Storage::disk('s3')->assertMissing($oldPath);
     Storage::disk('s3')->assertExists($newPath);
 });
@@ -268,7 +268,7 @@ test('the ir action endpoint validates only the action fields', function () {
         ->and($response->json('actioner.name'))->toBe($user->name);
 
     $attachment = $ir->attachments()->sole();
-    expect($attachment->path)->toBe('attachments/ir/IR-006-Rev-00.pdf');
+    expect($attachment->path)->toBe('attachments/ir/IR-ARKAN-BP1-UP-2026-006.pdf');
 });
 
 test('a user without approve_ir cannot use the ir action endpoint', function () {

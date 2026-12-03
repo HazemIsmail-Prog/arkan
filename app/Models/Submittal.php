@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasSubmittalBehaviour;
 use App\Support\SubmittalDefinition;
+use App\Support\SubmittalNumber;
 use App\Support\SubmittalSchema;
 use Illuminate\Database\Eloquent\Model;
 
@@ -155,10 +156,14 @@ class Submittal extends Model
         $max = static::query()
             ->where('type', $type)
             ->pluck('number')
-            ->map(fn ($number): int => (int) $number)
-            ->filter(fn (int $number): bool => $number > 0)
+            ->map(fn ($number): int => SubmittalNumber::sequence($number))
             ->max() ?? 0;
 
-        return str_pad((string) ($max + 1), 3, '0', STR_PAD_LEFT);
+        return str_pad(
+            (string) ($max + 1),
+            (int) config('submittal-numbering.sequence_padding', 3),
+            '0',
+            STR_PAD_LEFT
+        );
     }
 }

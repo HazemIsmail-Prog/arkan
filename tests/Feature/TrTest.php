@@ -288,17 +288,49 @@ test('a tr can be created with items and a generated pdf attachment', function (
         ->and($response->json('tr_number'))->toBe('006');
 
     expect($response->json('attachments'))->toBeArray()
-        ->and($response->json('attachments.0.description'))->toBe('TR-006-Rev-00');
+        ->and($response->json('attachments.0.description'))->toBe('TR-ARKAN-BP1-UP-2026-006');
 
     $this->actingAs($user)->getJson('/tr')->assertOk()
-        ->assertJsonPath('data.0.attachments.0.description', 'TR-006-Rev-00');
+        ->assertJsonPath('data.0.attachments.0.description', 'TR-ARKAN-BP1-UP-2026-006');
 
     $attachment = $tr->attachments()->sole();
     Storage::disk('s3')->assertExists($attachment->path);
-    expect($attachment->path)->toBe('attachments/tr/TR-006-Rev-00.pdf')
-        ->and($attachment->description_en)->toBe('TR-006-Rev-00')
-        ->and($attachment->description_ar)->toBe('TR-006-Rev-00')
+    expect($attachment->path)->toBe('attachments/tr/TR-ARKAN-BP1-UP-2026-006.pdf')
+        ->and($attachment->description_en)->toBe('TR-ARKAN-BP1-UP-2026-006')
+        ->and($attachment->description_ar)->toBe('TR-ARKAN-BP1-UP-2026-006')
         ->and(Storage::disk('s3')->get($attachment->path))->toStartWith('%PDF');
+});
+
+test('a tr with a plain number generates a pdf named with the full numbering', function () {
+    Storage::fake('s3');
+    $user = createTrUser(['entry_submittals']);
+    $number = '007';
+
+    $this->actingAs($user)
+        ->postJson('/tr', trPayload(['tr_number' => $number]))
+        ->assertCreated();
+
+    $tr = trRecord($number);
+    $attachment = $tr->attachments()->sole();
+    $filename = 'TR-ARKAN-BP1-UP-2026-007';
+
+    expect($tr->number)->toBe('007')
+        ->and($attachment->path)->toBe("attachments/tr/{$filename}.pdf")
+        ->and($attachment->description_en)->toBe($filename)
+        ->and(Storage::disk('s3')->get($attachment->path))->toStartWith('%PDF');
+
+    $this->actingAs($user)
+        ->putJson("/tr/{$tr->id}", trPayload([
+            'tr_number' => $number,
+            'revision' => '01',
+        ]))
+        ->assertOk();
+
+    $revised = $tr->attachments()->sole();
+
+    expect($tr->attachments()->count())->toBe(1)
+        ->and($revised->path)->toBe("attachments/tr/{$filename}-Rev-01.pdf")
+        ->and($revised->description_en)->toBe("{$filename}-Rev-01");
 });
 
 test('updating a tr regenerates the pdf without creating duplicate generated attachments', function () {
@@ -331,10 +363,10 @@ test('updating a tr regenerates the pdf without creating duplicate generated att
 
     $generatedAttachment = $tr->attachments()->sole();
     $newPath = $generatedAttachment->path;
-    expect($oldPath)->toBe('attachments/tr/TR-006-Rev-00.pdf')
-        ->and($newPath)->toBe('attachments/tr/TR-006-Rev-01.pdf')
-        ->and($generatedAttachment->description_en)->toBe('TR-006-Rev-01')
-        ->and($generatedAttachment->description_ar)->toBe('TR-006-Rev-01');
+    expect($oldPath)->toBe('attachments/tr/TR-ARKAN-BP1-UP-2026-006.pdf')
+        ->and($newPath)->toBe('attachments/tr/TR-ARKAN-BP1-UP-2026-006-Rev-01.pdf')
+        ->and($generatedAttachment->description_en)->toBe('TR-ARKAN-BP1-UP-2026-006-Rev-01')
+        ->and($generatedAttachment->description_ar)->toBe('TR-ARKAN-BP1-UP-2026-006-Rev-01');
     Storage::disk('s3')->assertMissing($oldPath);
     Storage::disk('s3')->assertExists($newPath);
 });
@@ -434,7 +466,7 @@ test('the tr action endpoint actions a record without the data-entry fields', fu
         ->and($response->json('actioner.name'))->toBe($user->name);
 
     $attachment = $tr->attachments()->sole();
-    expect($attachment->path)->toBe('attachments/tr/TR-006-Rev-00.pdf');
+    expect($attachment->path)->toBe('attachments/tr/TR-ARKAN-BP1-UP-2026-006.pdf');
 });
 
 test('a data-entry update by an approver does not take action', function () {

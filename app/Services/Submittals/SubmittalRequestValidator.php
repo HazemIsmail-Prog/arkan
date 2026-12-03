@@ -50,7 +50,43 @@ final class SubmittalRequestValidator
      */
     private function validate(Request $request, SubmittalDefinition $definition, string $mode): array
     {
-        return $request->validate($this->schema->rules($definition->type, $mode));
+        $validated = $request->validate($this->schema->rules($definition->type, $mode));
+        $this->assertValidItemGroups($definition, $validated);
+
+        return $validated;
+    }
+
+    /**
+     * Enforce per-group row limits for item groups.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function assertValidItemGroups(SubmittalDefinition $definition, array $validated): void
+    {
+        $groups = $this->schema->itemGroups($definition->type);
+
+        if ($groups === []) {
+            return;
+        }
+
+        $groupField = $this->schema->itemSchema($definition->type)['group_field'] ?? 'group';
+        $items = collect($validated['items'] ?? [])->filter(fn ($item): bool => is_array($item));
+
+        foreach ($groups as $key => $group) {
+            $max = (int) ($group['max'] ?? 0);
+
+            if ($max < 1) {
+                continue;
+            }
+
+            $count = $items->where($groupField, $key)->count();
+
+            abort_if(
+                $count > $max,
+                422,
+                sprintf('The %s items may not have more than %d rows.', $key, $max)
+            );
+        }
     }
 
     /**
@@ -90,7 +126,7 @@ final class SubmittalRequestValidator
         SubmittalDefinition $definition,
         array $validated
     ): void {
-        if (! $request->filled('revision_source_id')) {
+        if (! $definition->revisionable || ! $request->filled('revision_source_id')) {
             return;
         }
 

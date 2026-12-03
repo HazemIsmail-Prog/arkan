@@ -33,7 +33,16 @@ final readonly class SubmittalDefinition
         public array $actionFields,
         public array $actionItemFields,
         public array $eagerLoad,
+        public bool $revisionable = true,
     ) {}
+
+    /**
+     * Whether the type has an approval/action form.
+     */
+    public function isActionable(): bool
+    {
+        return $this->actionField !== null || $this->actionFields !== [];
+    }
 
     /**
      * Relations that must be present on every API/PDF response.

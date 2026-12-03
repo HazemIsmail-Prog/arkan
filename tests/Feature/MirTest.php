@@ -153,9 +153,9 @@ test('a mir can be created with a generated pdf attachment', function () {
 
     $attachment = $mir->attachments()->sole();
     Storage::disk('s3')->assertExists($attachment->path);
-    expect($attachment->path)->toBe('attachments/mir/MIR-006-Rev-00.pdf')
-        ->and($attachment->description_en)->toBe('MIR-006-Rev-00')
-        ->and($attachment->description_ar)->toBe('MIR-006-Rev-00')
+    expect($attachment->path)->toBe('attachments/mir/MIR-ARKAN-BP1-UP-2026-006.pdf')
+        ->and($attachment->description_en)->toBe('MIR-ARKAN-BP1-UP-2026-006')
+        ->and($attachment->description_ar)->toBe('MIR-ARKAN-BP1-UP-2026-006')
         ->and(Storage::disk('s3')->get($attachment->path))->toStartWith('%PDF');
 });
 
@@ -177,10 +177,10 @@ test('updating a mir regenerates the pdf without creating duplicate generated at
 
     $generatedAttachment = $mir->attachments()->sole();
     $newPath = $generatedAttachment->path;
-    expect($oldPath)->toBe('attachments/mir/MIR-006-Rev-00.pdf')
-        ->and($newPath)->toBe('attachments/mir/MIR-006-Rev-01.pdf')
-        ->and($generatedAttachment->description_en)->toBe('MIR-006-Rev-01')
-        ->and($generatedAttachment->description_ar)->toBe('MIR-006-Rev-01');
+    expect($oldPath)->toBe('attachments/mir/MIR-ARKAN-BP1-UP-2026-006.pdf')
+        ->and($newPath)->toBe('attachments/mir/MIR-ARKAN-BP1-UP-2026-006-Rev-01.pdf')
+        ->and($generatedAttachment->description_en)->toBe('MIR-ARKAN-BP1-UP-2026-006-Rev-01')
+        ->and($generatedAttachment->description_ar)->toBe('MIR-ARKAN-BP1-UP-2026-006-Rev-01');
     Storage::disk('s3')->assertMissing($oldPath);
     Storage::disk('s3')->assertExists($newPath);
 });

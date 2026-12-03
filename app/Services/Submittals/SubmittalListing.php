@@ -70,7 +70,11 @@ final class SubmittalListing
             ->pluck('aggregate', 'type');
 
         return collect(array_keys(config('submittals', [])))
-            ->mapWithKeys(fn (string $type): array => [$type => (int) ($counts[$type] ?? 0)])
+            ->mapWithKeys(fn (string $type): array => [
+                $type => $this->schema->definition($type)->isActionable()
+                    ? (int) ($counts[$type] ?? 0)
+                    : 0,
+            ])
             ->all();
     }
 
@@ -106,10 +110,14 @@ final class SubmittalListing
                 ->pluck('latest_revision', 'number')
             : collect();
 
-        $records->each(function ($record) use ($latest): void {
+        $records->each(function ($record) use ($latest, $definition): void {
             $latestRevision = $latest[$record->number] ?? $record->revision;
 
-            $record->setAttribute('can_revise', (int) $record->revision >= (int) $latestRevision);
+            $record->setAttribute(
+                'can_revise',
+                $definition->revisionable
+                    && (int) $record->revision >= (int) $latestRevision
+            );
         });
     }
 }

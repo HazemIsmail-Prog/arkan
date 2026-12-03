@@ -116,7 +116,8 @@ trait HasSubmittalBehaviour
 
     public function getCanActionAttribute()
     {
-        return ! $this->actioned_at
+        return $this->definition()->isActionable()
+            && ! $this->actioned_at
             && $this->hasSubmittalPermission(SubmittalPermission::ACTION);
     }
 
@@ -126,7 +127,8 @@ trait HasSubmittalBehaviour
             return (bool) $value;
         }
 
-        return (int) $this->revision >= (int) $this->latestRevision();
+        return $this->definition()->revisionable
+            && (int) $this->revision >= (int) $this->latestRevision();
     }
 
     public function getCanRegenerateAttribute(): bool

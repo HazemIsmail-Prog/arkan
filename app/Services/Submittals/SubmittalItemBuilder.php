@@ -56,6 +56,30 @@ final class SubmittalItemBuilder
     }
 
     /**
+     * Store schema-declared totals derived from the saved rows.
+     *
+     * @param  array<string, mixed>  $templateData
+     * @return array<string, mixed>
+     */
+    public function applyTotals(array $templateData, SubmittalDefinition $definition): array
+    {
+        $items = collect($templateData['items'] ?? [])->filter(fn ($item): bool => is_array($item));
+        $groupField = $this->schema->itemSchema($definition->type)['group_field'] ?? 'group';
+
+        foreach ($this->schema->itemTotals($definition->type) as $key => $total) {
+            $group = $total['group'] ?? null;
+            $fields = $total['fields'] ?? [];
+
+            $templateData[$key] = (int) $items
+                ->when($group !== null, fn ($rows) => $rows->where($groupField, $group))
+                ->sum(fn (array $item): int => (int) collect($fields)
+                    ->sum(fn (string $field): int => (int) ($item[$field] ?? 0)));
+        }
+
+        return $templateData;
+    }
+
+    /**
      * Update only the schema-declared action fields on existing items.
      *
      * @param  array<string, mixed>  $templateData

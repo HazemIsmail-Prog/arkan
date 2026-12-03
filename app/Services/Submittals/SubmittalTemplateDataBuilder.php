@@ -30,6 +30,7 @@ final class SubmittalTemplateDataBuilder
 
         if ($definition->hasItems) {
             $templateData['items'] = $this->items->build($definition, $validated['items'] ?? [], $record);
+            $templateData = $this->items->applyTotals($templateData, $definition);
         }
 
         return $templateData;

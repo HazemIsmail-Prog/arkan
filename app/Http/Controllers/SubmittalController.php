@@ -98,6 +98,8 @@ class SubmittalController extends Controller
     public function action(Request $request)
     {
         $definition = $this->resolver->definition($this->resolver->typeFrom($request));
+        abort_unless($definition->isActionable(), 404);
+
         $this->access->require($request, SubmittalPermission::ACTION);
 
         $record = $this->resolver->findRecord($request, $definition);

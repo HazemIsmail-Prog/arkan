@@ -10,7 +10,7 @@
                 <flux:heading size="lg">{{ __('Create Attachment') }}</flux:heading>
             </div>
         </template>
-        <flux:input id="fileInput" x-on:change="$store.attachments.handleFileSelect" type="file" />
+        <flux:input id="fileInput" x-on:change="$store.attachments.handleFileSelect" type="file" accept="{{ \App\Support\AttachmentTypes::accept() }}" />
         <flux:input x-model="$store.attachments.form.description_en" label="{{ __('Description (English)') }}" />
         <flux:input x-model="$store.attachments.form.description_ar" label="{{ __('Description (Arabic)') }}" />
         <div class="flex gap-2">
