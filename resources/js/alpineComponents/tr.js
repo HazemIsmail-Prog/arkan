@@ -151,6 +151,7 @@ document.addEventListener('alpine:init', () => {
                 tr_number: this.nextTrNumber,
                 revision: '00',
                 date: window.trCurrentDate || '',
+                description: '',
                 project_title: 'Arkan SSA Seaside Pro- Bid Pack - 01 Enabling Works',
                 consultant: 'Pace',
                 contract_no: '',

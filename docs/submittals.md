@@ -99,6 +99,10 @@ A type can split its items into separate repeaters (for example Staff and Labour
 
 Each group renders as its own repeater in the shared form modal. Rows stay in the flat `template_data.items` array with the discriminator value, and the group `max` is enforced by `SubmittalRequestValidator`. `totals` are recalculated by `SubmittalItemBuilder` and stored in `template_data`.
 
+### Record description
+
+Each submittal has a nullable `description` column. It is entered through the shared form modal, stored beside `number`/`date` instead of inside `template_data`, and deliberately not rendered on the generated baked-form PDF. It is shown in the submittal listing and in the PDF report. `ir` already had a top-level schema description field, so that field supplies the same column and the shared form does not render a second description textarea.
+
 ### Numbering
 
 The number input and the stored `submittals.number` column stay plain sequences, for example `001`. The sequence is generated per submittal type and continues from existing records.

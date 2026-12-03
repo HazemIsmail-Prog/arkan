@@ -94,6 +94,7 @@ document.addEventListener('alpine:init', () => {
                 dr_number: this.nextDrNumber,
                 revision: '00',
                 date: '',
+                description: '',
                 project_title: 'Arkan SSA Seaside Pro- Bid Pack - 01 Enabling Works',
                 engineer: 'Pace',
                 contract_no: '',

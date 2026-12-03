@@ -102,14 +102,15 @@ final class SubmittalReportRenderer
         $actionable = $definition->isActionable();
 
         $columns = [
-            ['key' => 'number', 'label' => __('Number'), 'width' => '12%'],
+            ['key' => 'number', 'label' => __('Number'), 'width' => '9%'],
             ['key' => 'revision', 'label' => __('Revision'), 'width' => '8%'],
-            ['key' => 'date', 'label' => __('Date'), 'width' => '12%'],
-            ['key' => 'creator', 'label' => __('Created By'), 'width' => $actionable ? '30%' : '68%'],
+            ['key' => 'date', 'label' => __('Date'), 'width' => '10%'],
+            ['key' => 'description', 'label' => __('Description'), 'width' => $actionable ? '25%' : '38%'],
+            ['key' => 'creator', 'label' => __('Created By'), 'width' => $actionable ? '18%' : '35%'],
         ];
 
         if ($actionable) {
-            $columns[] = ['key' => 'actioner', 'label' => __('Actioned By'), 'width' => '26%'];
+            $columns[] = ['key' => 'actioner', 'label' => __('Actioned By'), 'width' => '18%'];
             $columns[] = ['key' => 'status', 'label' => __('Status'), 'width' => '12%'];
         }
 
@@ -168,6 +169,7 @@ final class SubmittalReportRenderer
             'number' => e((string) data_get($record, $definition->numberField)),
             'revision' => e((string) $record->revision),
             'date' => e($this->date($record->date)),
+            'description' => $this->text($record->description),
             'creator' => $this->person($record->creator, $record->created_at),
             'actioner' => $this->person($record->actioner, $record->actioned_at),
             'status' => $record->actioned_at
@@ -206,6 +208,15 @@ final class SubmittalReportRenderer
         }
 
         return is_string($value) && $value !== '' ? $value : '—';
+    }
+
+    private function text(mixed $value): string
+    {
+        if (! is_scalar($value) || trim((string) $value) === '') {
+            return '—';
+        }
+
+        return nl2br(e((string) $value));
     }
 
     private function filename(SubmittalDefinition $definition): string

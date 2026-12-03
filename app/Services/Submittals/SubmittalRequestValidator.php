@@ -50,7 +50,16 @@ final class SubmittalRequestValidator
      */
     private function validate(Request $request, SubmittalDefinition $definition, string $mode): array
     {
-        $validated = $request->validate($this->schema->rules($definition->type, $mode));
+        $rules = $this->schema->rules($definition->type, $mode);
+
+        // Description is a record-level column, not a baked template field.
+        // IR already declares a top-level description in its schema, so keep
+        // that rule when present.
+        if ($mode !== 'action' && ! array_key_exists('description', $rules)) {
+            $rules['description'] = ['nullable', 'string', 'max:2000'];
+        }
+
+        $validated = $request->validate($rules);
         $this->assertValidItemGroups($definition, $validated);
 
         return $validated;

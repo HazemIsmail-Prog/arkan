@@ -125,12 +125,14 @@
                                         @if($activeType === 'tr')
                                             <tr>
                                                 <th>{{ __('TR #') }}</th><th>{{ __('Rev') }}</th><th>{{ __('Date') }}</th>
+                                                <th>{{ __('Description') }}</th>
                                                 <th>{{ __('Created By') }}</th><th>{{ __('Actioned By') }}</th><th></th>
                                             </tr>
                                             <tr>
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.tr_number" /></th>
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
                                                 <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
+                                                <th></th>
                                                 <th></th>
                                                 <th>
                                                     <label class="inline-flex items-center gap-2 text-xs font-normal text-zinc-600 dark:text-zinc-300">
@@ -143,12 +145,14 @@
                                         @elseif($activeType === 'ir')
                                             <tr>
                                                 <th>{{ __('IR #') }}</th><th>{{ __('Rev') }}</th><th>{{ __('Date') }}</th>
+                                                <th>{{ __('Description') }}</th>
                                                 <th>{{ __('Created By') }}</th><th>{{ __('Actioned By') }}</th><th></th>
                                             </tr>
                                             <tr>
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.ir_number" /></th>
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
                                                 <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
+                                                <th></th>
                                                 <th></th>
                                                 <th>
                                                     <label class="inline-flex items-center gap-2 text-xs font-normal text-zinc-600 dark:text-zinc-300">
@@ -161,12 +165,14 @@
                                         @elseif($activeType === 'rfssa')
                                             <tr>
                                                 <th>{{ __('RFSSA #') }}</th><th>{{ __('Rev') }}</th><th>{{ __('Date') }}</th>
+                                                <th>{{ __('Description') }}</th>
                                                 <th>{{ __('Created By') }}</th><th>{{ __('Actioned By') }}</th><th></th>
                                             </tr>
                                             <tr>
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.rfssa_number" /></th>
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
                                                 <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
+                                                <th></th>
                                                 <th></th>
                                                 <th>
                                                     <label class="inline-flex items-center gap-2 text-xs font-normal text-zinc-600 dark:text-zinc-300">
@@ -179,12 +185,14 @@
                                         @elseif($activeType === 'rfsa')
                                             <tr>
                                                 <th>{{ __('RFSA #') }}</th><th>{{ __('Rev') }}</th><th>{{ __('Date') }}</th>
+                                                <th>{{ __('Description') }}</th>
                                                 <th>{{ __('Created By') }}</th><th>{{ __('Actioned By') }}</th><th></th>
                                             </tr>
                                             <tr>
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.rfsa_number" /></th>
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
                                                 <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
+                                                <th></th>
                                                 <th></th>
                                                 <th>
                                                     <label class="inline-flex items-center gap-2 text-xs font-normal text-zinc-600 dark:text-zinc-300">
@@ -197,12 +205,14 @@
                                         @elseif($activeType === 'mir')
                                             <tr>
                                                 <th>{{ __('MIR #') }}</th><th>{{ __('Rev') }}</th><th>{{ __('Date') }}</th>
+                                                <th>{{ __('Description') }}</th>
                                                 <th>{{ __('Created By') }}</th><th>{{ __('Actioned By') }}</th><th></th>
                                             </tr>
                                             <tr>
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.mir_number" /></th>
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
                                                 <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
+                                                <th></th>
                                                 <th></th>
                                                 <th>
                                                     <label class="inline-flex items-center gap-2 text-xs font-normal text-zinc-600 dark:text-zinc-300">
@@ -215,6 +225,7 @@
                                         @elseif($activeType === 'dr')
                                             <tr>
                                                 <th>{{ __('DR #') }}</th><th>{{ __('Rev') }}</th><th>{{ __('Date') }}</th>
+                                                <th>{{ __('Description') }}</th>
                                                 <th>{{ __('Created By') }}</th><th></th>
                                             </tr>
                                             <tr>
@@ -222,18 +233,20 @@
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
                                                 <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
                                                 <th></th>
+                                                <th></th>
                                                 <th><flux:button variant="outline" @click="clearFilters">{{ __('Clear Filters') }}</flux:button></th>
                                             </tr>
                                         @endif
                                     </thead>
                                     <tbody>
                                         @if($activeType === 'tr')
-                                            <template x-if="trs.length === 0"><tr><td colspan="6" class="text-center text-gray-400 py-8">{{ __('No TRs found.') }}</td></tr></template>
+                                            <template x-if="trs.length === 0"><tr><td colspan="7" class="text-center text-gray-400 py-8">{{ __('No TRs found.') }}</td></tr></template>
                                             <template x-for="tr in trs" :key="tr.id + getLastUpdatedAttachment(tr)">
                                                 <tr>
                                                     <td class="whitespace-nowrap" x-text="tr.tr_number"></td>
                                                     <td x-text="tr.revision"></td>
                                                     <td class="whitespace-nowrap" x-text="formatDate(tr.date)"></td>
+                                                    <td class="align-top whitespace-pre-line" x-text="tr.description || '—'"></td>
                                                     <td class="align-top">
                                                         <div class="min-w-44 py-1">
                                                             <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="tr.creator?.name || '—'"></div>
@@ -270,12 +283,13 @@
                                                 </tr>
                                             </template>
                                         @elseif($activeType === 'ir')
-                                            <template x-if="irs.length === 0"><tr><td colspan="6" class="text-center text-gray-400 py-8">{{ __('No IRs found.') }}</td></tr></template>
+                                            <template x-if="irs.length === 0"><tr><td colspan="7" class="text-center text-gray-400 py-8">{{ __('No IRs found.') }}</td></tr></template>
                                             <template x-for="ir in irs" :key="ir.id + getLastUpdatedAttachment(ir)">
                                                 <tr>
                                                     <td class="whitespace-nowrap" x-text="ir.ir_number"></td>
                                                     <td x-text="ir.revision"></td>
                                                     <td class="whitespace-nowrap" x-text="formatDate(ir.date)"></td>
+                                                    <td class="align-top whitespace-pre-line" x-text="ir.description || '—'"></td>
                                                     <td class="align-top">
                                                         <div class="min-w-44 py-1">
                                                             <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="ir.creator?.name || '—'"></div>
@@ -312,12 +326,13 @@
                                                 </tr>
                                             </template>
                                         @elseif($activeType === 'rfssa')
-                                            <template x-if="rfssas.length === 0"><tr><td colspan="6" class="text-center text-gray-400 py-8">{{ __('No RFSSAs found.') }}</td></tr></template>
+                                            <template x-if="rfssas.length === 0"><tr><td colspan="7" class="text-center text-gray-400 py-8">{{ __('No RFSSAs found.') }}</td></tr></template>
                                             <template x-for="rfssa in rfssas" :key="rfssa.id + getLastUpdatedAttachment(rfssa)">
                                                 <tr>
                                                     <td class="whitespace-nowrap" x-text="rfssa.rfssa_number"></td>
                                                     <td x-text="rfssa.revision"></td>
                                                     <td class="whitespace-nowrap" x-text="formatDate(rfssa.date)"></td>
+                                                    <td class="align-top whitespace-pre-line" x-text="rfssa.description || '—'"></td>
                                                     <td class="align-top">
                                                         <div class="min-w-44 py-1">
                                                             <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="rfssa.creator?.name || '—'"></div>
@@ -354,12 +369,13 @@
                                                 </tr>
                                             </template>
                                         @elseif($activeType === 'rfsa')
-                                            <template x-if="rfsas.length === 0"><tr><td colspan="6" class="text-center text-gray-400 py-8">{{ __('No RFSAs found.') }}</td></tr></template>
+                                            <template x-if="rfsas.length === 0"><tr><td colspan="7" class="text-center text-gray-400 py-8">{{ __('No RFSAs found.') }}</td></tr></template>
                                             <template x-for="rfsa in rfsas" :key="rfsa.id + getLastUpdatedAttachment(rfsa)">
                                                 <tr>
                                                     <td class="whitespace-nowrap" x-text="rfsa.rfsa_number"></td>
                                                     <td x-text="rfsa.revision"></td>
                                                     <td class="whitespace-nowrap" x-text="formatDate(rfsa.date)"></td>
+                                                    <td class="align-top whitespace-pre-line" x-text="rfsa.description || '—'"></td>
                                                     <td class="align-top">
                                                         <div class="min-w-44 py-1">
                                                             <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="rfsa.creator?.name || '—'"></div>
@@ -396,12 +412,13 @@
                                                 </tr>
                                             </template>
                                         @elseif($activeType === 'mir')
-                                            <template x-if="mirs.length === 0"><tr><td colspan="6" class="text-center text-gray-400 py-8">{{ __('No MIRs found.') }}</td></tr></template>
+                                            <template x-if="mirs.length === 0"><tr><td colspan="7" class="text-center text-gray-400 py-8">{{ __('No MIRs found.') }}</td></tr></template>
                                             <template x-for="mir in mirs" :key="mir.id + getLastUpdatedAttachment(mir)">
                                                 <tr>
                                                     <td class="whitespace-nowrap" x-text="mir.mir_number"></td>
                                                     <td x-text="mir.revision"></td>
                                                     <td class="whitespace-nowrap" x-text="formatDate(mir.date)"></td>
+                                                    <td class="align-top whitespace-pre-line" x-text="mir.description || '—'"></td>
                                                     <td class="align-top">
                                                         <div class="min-w-44 py-1">
                                                             <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="mir.creator?.name || '—'"></div>
@@ -438,12 +455,13 @@
                                                 </tr>
                                             </template>
                                         @elseif($activeType === 'dr')
-                                            <template x-if="drs.length === 0"><tr><td colspan="5" class="text-center text-gray-400 py-8">{{ __('No DRs found.') }}</td></tr></template>
+                                            <template x-if="drs.length === 0"><tr><td colspan="6" class="text-center text-gray-400 py-8">{{ __('No DRs found.') }}</td></tr></template>
                                             <template x-for="dr in drs" :key="dr.id + getLastUpdatedAttachment(dr)">
                                                 <tr>
                                                     <td class="whitespace-nowrap" x-text="dr.dr_number"></td>
                                                     <td x-text="dr.revision"></td>
                                                     <td class="whitespace-nowrap" x-text="formatDate(dr.date)"></td>
+                                                    <td class="align-top whitespace-pre-line" x-text="dr.description || '—'"></td>
                                                     <td class="align-top">
                                                         <div class="min-w-44 py-1">
                                                             <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="dr.creator?.name || '—'"></div>

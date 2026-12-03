@@ -8,6 +8,8 @@
     $itemFieldsByKey = $itemFields->keyBy('key');
     $itemGroups = $schema['items']['groups'] ?? [];
     $hasItems = (bool) ($schema['has_items'] ?? false);
+    $hasDescriptionField = collect($schema['fields'] ?? [])
+        ->contains(fn (array $field): bool => ($field['request_key'] ?? $field['key'] ?? '') === 'description');
 @endphp
 
 <flux:modal name="{{ $type }}-form-modal" variant="flyout" x-on:close="form = getEmptyForm(); clearFormErrors()">
@@ -31,6 +33,14 @@
                 </template>
             </ul>
         </div>
+
+        @unless ($hasDescriptionField)
+            <flux:field>
+                <flux:label>{{ __('Description') }}</flux:label>
+                <flux:textarea x-model="form.description" rows="3" />
+                <p class="mt-1 text-xs text-red-600 dark:text-red-400" x-show="errorFor('description')" x-text="errorFor('description')"></p>
+            </flux:field>
+        @endunless
 
         <div class="grid grid-cols-2 gap-4">
             @foreach ($entryFields as $field)

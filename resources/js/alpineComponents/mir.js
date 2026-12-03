@@ -87,6 +87,7 @@ document.addEventListener('alpine:init', () => {
                 mir_number: this.nextMirNumber,
                 revision: '00',
                 date: '',
+                description: '',
                 project_title: 'Arkan SSA Seaside Pro- Bid Pack - 01 Enabling Works',
                 engineer: 'Pace',
                 contract_no: '',

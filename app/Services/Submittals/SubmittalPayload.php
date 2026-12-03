@@ -31,6 +31,7 @@ final class SubmittalPayload
             'number' => $validated[$definition->numberField],
             'revision' => $validated['revision'] ?? '00',
             'date' => $validated['date'],
+            'description' => $validated['description'] ?? null,
             'template_data' => $this->templateData->entry($definition, $validated),
             'created_by' => $request->user()->id,
         ];
@@ -50,6 +51,9 @@ final class SubmittalPayload
             'number' => $validated[$definition->numberField] ?? $record->number,
             'revision' => $validated['revision'] ?? $record->revision,
             'date' => $validated['date'] ?? $record->date,
+            'description' => array_key_exists('description', $validated)
+                ? $validated['description']
+                : $record->description,
         ];
 
         return $this->withActionStamp($request, $definition, $validated, $record, $attributes);
