@@ -35,11 +35,13 @@ class AttachmentController extends Controller
             'attachable_type' => 'required|string|max:255',
             'attachable_id' => 'required|integer',
             'is_confidential' => 'nullable|boolean',
+            'is_actioned' => 'nullable|boolean',
             'visible_to_all' => 'nullable|boolean',
             'visible_companies' => 'nullable|array',
             'visible_companies.*' => 'integer|exists:companies,id',
         ]);
         $validated = $this->withVisibility($request, $validated);
+        $validated['is_actioned'] = $request->boolean('is_actioned');
         $validated['path'] = AttachmentService::saveToDisk($request->file('file'), $validated['attachable_id'], $validated['attachable_type']);
         $attachment = Attachment::create($validated);
 
@@ -55,11 +57,16 @@ class AttachmentController extends Controller
             'notify_before' => 'nullable|integer',
             'file' => ['nullable', 'file', AttachmentTypes::rule(), 'exclude'],
             'is_confidential' => 'nullable|boolean',
+            'is_actioned' => 'nullable|boolean',
             'visible_to_all' => 'nullable|boolean',
             'visible_companies' => 'nullable|array',
             'visible_companies.*' => 'integer|exists:companies,id',
         ]);
         $validated = $this->withVisibility($request, $validated);
+
+        if (array_key_exists('is_actioned', $validated)) {
+            $validated['is_actioned'] = $request->boolean('is_actioned');
+        }
 
         if ($request->hasFile('file')) {
             AttachmentService::deleteFromDisk($attachment->path);

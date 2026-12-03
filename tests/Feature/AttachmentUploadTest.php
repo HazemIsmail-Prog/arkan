@@ -94,6 +94,35 @@ test('an existing attachment can be replaced with an autocad file', function () 
     expect(Attachment::query()->sole()->path)->toContain('plan.dwg');
 });
 
+test('an attachment can be updated when the optional dates are empty', function () {
+    Storage::fake('s3');
+    $user = createAttachmentUploadUser();
+
+    $this->actingAs($user)
+        ->post('/attachments', attachmentUploadPayload(UploadedFile::fake()->create('dated.pdf', 8, 'application/pdf')))
+        ->assertOk();
+
+    $attachment = Attachment::query()->sole();
+    $attachment->update(['expires_at' => '2026-12-31', 'notify_before' => 3]);
+
+    $this->actingAs($user)
+        ->put("/attachments/{$attachment->id}", [
+            'description_en' => 'Updated file',
+            'description_ar' => 'ملف محدث',
+            'expires_at' => '',
+            'notify_before' => '',
+            'is_confidential' => false,
+        ])
+        ->assertOk()
+        ->assertJsonPath('expires_at', null)
+        ->assertJsonPath('notify_before', null);
+
+    $attachment->refresh();
+
+    expect($attachment->expires_at)->toBeNull()
+        ->and($attachment->notify_before)->toBeNull();
+});
+
 test('the attachment file picker advertises the supported extensions', function () {
     $accept = AttachmentTypes::accept();
 

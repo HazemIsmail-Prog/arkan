@@ -11,6 +11,7 @@ class Attachment extends Model
     protected $casts = [
         'expires_at' => 'date:Y-m-d',
         'is_confidential' => 'boolean',
+        'is_actioned' => 'boolean',
         'visible_companies' => 'array',
     ];
 

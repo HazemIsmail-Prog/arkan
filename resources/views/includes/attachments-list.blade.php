@@ -3,8 +3,14 @@
         <template x-for="attachment in attachable.attachments" :key="attachment.id">
             <div
                 class="attachment-card"
-                x-bind:class="{'expired': attachment.is_expired, 'notify': attachment.notify_now}"
+                x-bind:class="{'expired': attachment.is_expired, 'notify': attachment.notify_now, 'actioned': attachment.is_actioned}"
             >
+                <template x-if="attachment.is_actioned">
+                    <span class="attachment-actioned-badge" aria-label="{{ __('Actioned') }}">
+                        <flux:icon.check-circle class="size-3.5" />
+                        {{ __('Actioned') }}
+                    </span>
+                </template>
                 <template x-if="attachment.is_confidential">
                     <flux:tooltip :content="__('Confidential')" position="top">
                         <span class="inline-flex size-8 items-center justify-center" aria-label="{{ __('Confidential') }}">

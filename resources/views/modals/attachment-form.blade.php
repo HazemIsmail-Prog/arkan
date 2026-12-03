@@ -37,6 +37,15 @@
 
         <flux:field variant="inline">
             <flux:switch
+                x-bind:checked="$store.attachments.form.is_actioned"
+                x-on:change="(event) => {
+                    $store.attachments.form.is_actioned = event.target.checked;
+                }" />
+            <flux:label>{{ __('Actioned') }}</flux:label>
+        </flux:field>
+
+        <flux:field variant="inline">
+            <flux:switch
                 x-bind:checked="$store.attachments.form.visible_to_all"
                 x-on:change="(event) => {
                     $store.attachments.form.visible_to_all = event.target.checked;

@@ -107,6 +107,8 @@ Each submittal has a nullable `description` column. It is entered through the sh
 
 Attachments can be limited to selected companies from the upload/edit flyout. The `visible_companies` JSON column stores the allowed company IDs; `null` (the default) means every company can see the attachment, so existing attachments keep their previous visibility. Attachment listings and direct `/attachments/{encrypted_id}` downloads enforce this restriction alongside the confidential permission. Internal operations such as PDF regeneration and record deletion use the unfiltered `allAttachments()` relation so hidden files are still regenerated and cleaned up.
 
+Attachments also have an `is_actioned` boolean flag. It is set from the attachment form, defaults to `false`, and is shown as a green check on the attachment card in the listing.
+
 ### Numbering
 
 The number input and the stored `submittals.number` column stay plain sequences, for example `001`. The sequence is generated per submittal type and continues from existing records.
