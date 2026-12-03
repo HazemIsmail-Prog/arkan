@@ -193,6 +193,22 @@ window.submittalActionMixin = (type, listName) => ({
     formatDateOnly: window.formatSubmittalDateOnly,
     formatTimeOnly: window.formatSubmittalTimeOnly,
 
+    // Download the current listing view (type, filters and sort) as a PDF.
+    exportReport() {
+        const params = new URLSearchParams();
+
+        Object.entries(this.filters || {}).forEach(([key, value]) => {
+            if (value === null || value === undefined || value === '' || value === false) {
+                return;
+            }
+
+            params.append(`filters[${key}]`, value);
+        });
+
+        const query = params.toString();
+        window.location.assign(`/${type}/report${query ? `?${query}` : ''}`);
+    },
+
     getEmptyActionForm() {
         const form = Object.fromEntries(
             window.submittalActionFieldsFor(type).map((field) => [field, ''])

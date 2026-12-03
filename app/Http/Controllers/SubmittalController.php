@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\Submittals\SubmittalAccess;
 use App\Services\Submittals\SubmittalListing;
 use App\Services\Submittals\SubmittalPayload;
+use App\Services\Submittals\SubmittalReportRenderer;
 use App\Services\Submittals\SubmittalResolver;
 use App\Services\Submittals\SubmittalWriter;
 use App\Support\SubmittalPermission;
@@ -25,7 +26,8 @@ class SubmittalController extends Controller
         private readonly SubmittalAccess $access,
         private readonly SubmittalListing $listing,
         private readonly SubmittalPayload $payload,
-        private readonly SubmittalWriter $writer
+        private readonly SubmittalWriter $writer,
+        private readonly SubmittalReportRenderer $report
     ) {}
 
     public function counts(Request $request): JsonResponse
@@ -53,6 +55,24 @@ class SubmittalController extends Controller
         }
 
         return view('pages.submittals', $this->listing->pageDataFor($definition->type));
+    }
+
+    /**
+     * Download the current listing view as a PDF report.
+     */
+    public function report(Request $request)
+    {
+        $definition = $this->resolver->definition($this->resolver->typeFrom($request));
+        $this->access->requireView($request);
+
+        $pdf = $this->report->render($request, $definition);
+
+        return response($pdf['contents'], 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$pdf['filename'].'"',
+            'Content-Length' => (string) strlen($pdf['contents']),
+            'Cache-Control' => 'private, max-age=0, must-revalidate',
+        ]);
     }
 
     public function show(Request $request)

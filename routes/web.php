@@ -85,6 +85,7 @@ Route::middleware(['auth', 'language'])->group(function () {
     foreach (config('submittals') as $type => $definition) {
         Route::controller(SubmittalController::class)->group(function () use ($type) {
             Route::get($type, 'index')->name($type.'.index');
+            Route::get($type.'/report', 'report')->name($type.'.report');
             Route::get($type.'/{record}', 'show')->name($type.'.show');
             Route::post($type, 'store')->name($type.'.store');
             Route::put($type.'/{record}', 'update')->name($type.'.update');

@@ -101,11 +101,21 @@
                                     </span>
                                 @endif
                             </div>
-                            @if($entrySubmittals)
-                                <flux:button variant="primary" @click="showCreateFormModal">
-                                    {{ __('Create :type', ['type' => $activeLabel]) }}
+                            <div class="flex items-center gap-2">
+                                <flux:button
+                                    variant="outline"
+                                    type="button"
+                                    icon="document-arrow-down"
+                                    @click="exportReport"
+                                >
+                                    {{ __('Export PDF') }}
                                 </flux:button>
-                            @endif
+                                @if($entrySubmittals)
+                                    <flux:button variant="primary" @click="showCreateFormModal">
+                                        {{ __('Create :type', ['type' => $activeLabel]) }}
+                                    </flux:button>
+                                @endif
+                            </div>
                         </div>
 
                         <div class="flex flex-col gap-4">

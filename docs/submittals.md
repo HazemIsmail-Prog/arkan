@@ -112,6 +112,16 @@ TR-ARKAN-BP1-UP-2026-001-Rev-01.pdf
 
 `SubmittalNumber::filename()` builds the filename from the stored sequence, the type prefix, the record date's year and the revision. `-Rev-XX` is only appended when the revision is not `00`. Existing attachments generated with the old `TR-006-Rev-00.pdf` convention are still found and replaced when a record is regenerated.
 
+### Listing report
+
+Every registered type exposes `GET /{type}/report` (route name `{type}.report`). The **Export PDF** button on the submittals page sends the active filters and sort to this endpoint, and `SubmittalReportRenderer` renders a tabular PDF of every matching record:
+
+```text
+TR-Submittals-Report-2026-12-04.pdf
+```
+
+The report and the JSON listing both use `SubmittalListing::filteredQuery()`, so the exported rows always match the current type, filters and ordering. The report is a plain list and does not reuse the baked form template used by generated record PDFs. The endpoint requires one of the submittal view scopes.
+
 ### Types without action or revision
 
 Types such as `dr` are data-entry only. Set `action_field` and `approval_field` to `null`; `revisionable` defaults to `false` when no revision action exists. The `/action` endpoint returns 404, `can_action`/`can_revise` are false, unactioned counts are always zero, and the UI omits the action modal and revision controls.
@@ -138,7 +148,8 @@ vendor/bin/pint --dirty --format agent
 - `SubmittalFieldContext`, `SubmittalStorageKind`, `SubmittalInputType` — schema vocabulary enums.
 - `SubmittalSchema` — converts a schema into a typed definition, validation rules, defaults, frontend metadata, action-form metadata, and PDF config.
 - `SubmittalResolver` — resolves the type/definition and record from a request.
-- `SubmittalListing` — builds the page data and filtered JSON listing.
+- `SubmittalListing` — builds the page data, filtered JSON listing and report query.
+- `SubmittalReportRenderer` — renders the current listing view as a PDF report.
 - `SubmittalRequestValidator` — validates requests and applies approval/revision guards.
 - `SubmittalTemplateDataBuilder` — builds flat entry and action `template_data`.
 - `SubmittalItemBuilder` — builds/updates repeatable item rows.
