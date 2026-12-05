@@ -122,6 +122,17 @@ TR-ARKAN-BP1-UP-2026-001-Rev-01.pdf
 
 `SubmittalNumber::filename()` builds the filename from the stored sequence, the type prefix, the record date's year and the revision. `-Rev-XX` is only appended when the revision is not `00`. Existing attachments generated with the old `TR-006-Rev-00.pdf` convention are still found and replaced when a record is regenerated.
 
+The generated baked-form PDF displays the same full number in its number field, using slashes instead of the filename-safe dashes:
+
+```text
+TR/ARKAN-BP1/UP/2026/001
+TR/ARKAN-BP1/UP/2026/001-Rev-01
+```
+
+The number is automatically reduced in size when needed so it stays on one line inside the template box. `SubmittalNumber::formatted()` provides this display value, and `TemplatePdfRenderer` applies it whenever a schema maps its `number_field` into the PDF.
+
+The submittal index table's **Number** column uses the same `display_number` value, while the JSON `tr_number`/`ir_number`/etc. fields and edit forms keep the stored plain sequence.
+
 ### Listing report
 
 Every registered type exposes `GET /{type}/report` (route name `{type}.report`). The **Export PDF** button on the submittals page sends the active filters and sort to this endpoint, and `SubmittalReportRenderer` renders a tabular PDF of every matching record:

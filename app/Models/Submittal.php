@@ -6,6 +6,7 @@ use App\Models\Concerns\HasSubmittalBehaviour;
 use App\Support\SubmittalDefinition;
 use App\Support\SubmittalNumber;
 use App\Support\SubmittalSchema;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 
 class Submittal extends Model
@@ -95,6 +96,17 @@ class Submittal extends Model
         if (array_key_exists('number', $array)) {
             $array[$numberField] = $array['number'];
         }
+
+        $date = $this->date;
+
+        // Full document number for listings/UI. The number field above stays a
+        // plain sequence so edit forms keep working with the stored value.
+        $array['display_number'] = SubmittalNumber::formatted(
+            $array['number'] ?? null,
+            $array['revision'] ?? null,
+            $definition->prefix,
+            $date instanceof DateTimeInterface ? (int) $date->format('Y') : null,
+        );
 
         $array['items'] = $this->itemsForResponse();
 

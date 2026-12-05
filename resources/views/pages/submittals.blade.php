@@ -243,7 +243,7 @@
                                             <template x-if="trs.length === 0"><tr><td colspan="7" class="text-center text-gray-400 py-8">{{ __('No TRs found.') }}</td></tr></template>
                                             <template x-for="tr in trs" :key="tr.id + getLastUpdatedAttachment(tr)">
                                                 <tr>
-                                                    <td class="whitespace-nowrap" x-text="tr.tr_number"></td>
+                                                    <td class="whitespace-nowrap" x-text="tr.display_number"></td>
                                                     <td x-text="tr.revision"></td>
                                                     <td class="whitespace-nowrap" x-text="formatDate(tr.date)"></td>
                                                     <td class="align-top whitespace-pre-line" x-text="tr.description || '—'"></td>
@@ -286,7 +286,7 @@
                                             <template x-if="irs.length === 0"><tr><td colspan="7" class="text-center text-gray-400 py-8">{{ __('No IRs found.') }}</td></tr></template>
                                             <template x-for="ir in irs" :key="ir.id + getLastUpdatedAttachment(ir)">
                                                 <tr>
-                                                    <td class="whitespace-nowrap" x-text="ir.ir_number"></td>
+                                                    <td class="whitespace-nowrap" x-text="ir.display_number"></td>
                                                     <td x-text="ir.revision"></td>
                                                     <td class="whitespace-nowrap" x-text="formatDate(ir.date)"></td>
                                                     <td class="align-top whitespace-pre-line" x-text="ir.description || '—'"></td>
@@ -329,7 +329,7 @@
                                             <template x-if="rfssas.length === 0"><tr><td colspan="7" class="text-center text-gray-400 py-8">{{ __('No RFSSAs found.') }}</td></tr></template>
                                             <template x-for="rfssa in rfssas" :key="rfssa.id + getLastUpdatedAttachment(rfssa)">
                                                 <tr>
-                                                    <td class="whitespace-nowrap" x-text="rfssa.rfssa_number"></td>
+                                                    <td class="whitespace-nowrap" x-text="rfssa.display_number"></td>
                                                     <td x-text="rfssa.revision"></td>
                                                     <td class="whitespace-nowrap" x-text="formatDate(rfssa.date)"></td>
                                                     <td class="align-top whitespace-pre-line" x-text="rfssa.description || '—'"></td>
@@ -372,7 +372,7 @@
                                             <template x-if="rfsas.length === 0"><tr><td colspan="7" class="text-center text-gray-400 py-8">{{ __('No RFSAs found.') }}</td></tr></template>
                                             <template x-for="rfsa in rfsas" :key="rfsa.id + getLastUpdatedAttachment(rfsa)">
                                                 <tr>
-                                                    <td class="whitespace-nowrap" x-text="rfsa.rfsa_number"></td>
+                                                    <td class="whitespace-nowrap" x-text="rfsa.display_number"></td>
                                                     <td x-text="rfsa.revision"></td>
                                                     <td class="whitespace-nowrap" x-text="formatDate(rfsa.date)"></td>
                                                     <td class="align-top whitespace-pre-line" x-text="rfsa.description || '—'"></td>
@@ -415,7 +415,7 @@
                                             <template x-if="mirs.length === 0"><tr><td colspan="7" class="text-center text-gray-400 py-8">{{ __('No MIRs found.') }}</td></tr></template>
                                             <template x-for="mir in mirs" :key="mir.id + getLastUpdatedAttachment(mir)">
                                                 <tr>
-                                                    <td class="whitespace-nowrap" x-text="mir.mir_number"></td>
+                                                    <td class="whitespace-nowrap" x-text="mir.display_number"></td>
                                                     <td x-text="mir.revision"></td>
                                                     <td class="whitespace-nowrap" x-text="formatDate(mir.date)"></td>
                                                     <td class="align-top whitespace-pre-line" x-text="mir.description || '—'"></td>
@@ -458,7 +458,7 @@
                                             <template x-if="drs.length === 0"><tr><td colspan="6" class="text-center text-gray-400 py-8">{{ __('No DRs found.') }}</td></tr></template>
                                             <template x-for="dr in drs" :key="dr.id + getLastUpdatedAttachment(dr)">
                                                 <tr>
-                                                    <td class="whitespace-nowrap" x-text="dr.dr_number"></td>
+                                                    <td class="whitespace-nowrap" x-text="dr.display_number"></td>
                                                     <td x-text="dr.revision"></td>
                                                     <td class="whitespace-nowrap" x-text="formatDate(dr.date)"></td>
                                                     <td class="align-top whitespace-pre-line" x-text="dr.description || '—'"></td>

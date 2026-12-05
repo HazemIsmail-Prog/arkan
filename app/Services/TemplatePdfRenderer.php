@@ -79,7 +79,7 @@ class TemplatePdfRenderer
 
         $pdf->SetTextColor(0, 0, 0);
 
-        $this->drawFields($pdf, $data, $config['value_map'] ?? [], $model);
+        $this->drawFields($pdf, $data, $config['value_map'] ?? [], $model, $definition);
 
         foreach ($data['rows'] as $row) {
             $this->drawCell(
@@ -129,7 +129,7 @@ class TemplatePdfRenderer
         );
     }
 
-    private function drawFields(Fpdi $pdf, array $data, array $valueMap, Model $model): void
+    private function drawFields(Fpdi $pdf, array $data, array $valueMap, Model $model, SubmittalDefinition $definition): void
     {
         foreach ($data['fields'] as $key => $box) {
             if (! array_key_exists($key, $valueMap)) {
@@ -140,16 +140,20 @@ class TemplatePdfRenderer
                 ? (float) $data['small_font_size']
                 : (float) $data['font_size'];
 
+            $source = $valueMap[$key];
+            $isNumber = $source === $definition->numberField;
+
             $this->drawCell(
                 $pdf,
                 $box['x'],
                 $box['y'],
                 $box['w'],
                 $box['h'],
-                $this->resolveValue($model, $valueMap[$key]),
+                $this->resolveValue($model, $source, $definition),
                 $fontSize,
                 in_array($key, $data['centered'], true) ? 'C' : 'L',
-                (bool) ($box['fill'] ?? false)
+                (bool) ($box['fill'] ?? false),
+                $isNumber
             );
         }
     }
@@ -157,9 +161,23 @@ class TemplatePdfRenderer
     /**
      * Resolve a config value source: either an attribute name or
      * [attribute, 'd'|'m'|'Y'] for a split date component.
+     *
+     * The document number attribute is rendered with the full numbering used
+     * by generated filenames (for example TR/ARKAN-BP1/UP/2026/001-Rev-01).
      */
-    private function resolveValue(Model $model, mixed $source): mixed
+    private function resolveValue(Model $model, mixed $source, SubmittalDefinition $definition): mixed
     {
+        if ($source === $definition->numberField) {
+            $date = data_get($model, 'date');
+
+            return SubmittalNumber::formatted(
+                data_get($model, $definition->numberField),
+                data_get($model, 'revision'),
+                $definition->prefix,
+                $date instanceof DateTimeInterface ? (int) $date->format('Y') : null
+            );
+        }
+
         if (is_array($source)) {
             [$attribute, $part] = $source;
             [$day, $month, $year] = $this->dateParts(data_get($model, $attribute));
@@ -328,7 +346,8 @@ class TemplatePdfRenderer
         mixed $value,
         float $fontSize = 8,
         string $align = 'L',
-        bool $fill = false
+        bool $fill = false,
+        bool $shrink = false
     ): void {
         if ($value === null) {
             return;
@@ -345,6 +364,20 @@ class TemplatePdfRenderer
         }
 
         $pdf->SetFont('helvetica', '', $fontSize);
+
+        if ($shrink) {
+            // Long document numbers should stay on a single line inside their
+            // box instead of wrapping or spilling into the template border.
+            // Keep a little room for TCPDF's hyphen break calculations.
+            $available = max(1.0, ($w - 3.0) * 0.9);
+            $textWidth = $pdf->GetStringWidth($text);
+
+            if ($textWidth > $available) {
+                $fontSize = max(5.0, $fontSize * ($available / $textWidth));
+                $pdf->SetFont('helvetica', '', $fontSize);
+            }
+        }
+
         $pdf->MultiCell(
             $w,
             $h,

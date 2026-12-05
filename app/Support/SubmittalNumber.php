@@ -72,6 +72,18 @@ final class SubmittalNumber
     }
 
     /**
+     * Full document number for display, using the same numbering as the
+     * generated PDF filename (with revision suffix when not "00"):
+     *
+     *   TR/ARKAN-BP1/UP/2026/001
+     *   TR/ARKAN-BP1/UP/2026/001-Rev-01
+     */
+    public static function formatted(?string $number, ?string $revision, string $prefix, ?int $year = null): string
+    {
+        return self::display(self::baseFor($number, $prefix, $year), $revision);
+    }
+
+    /**
      * Generated PDF filename.
      *
      * The stored number stays a plain sequence (for example "001"), but the
@@ -82,9 +94,7 @@ final class SubmittalNumber
      */
     public static function filename(?string $number, ?string $revision, string $prefix, ?int $year = null): string
     {
-        $base = self::baseFor($number, $prefix, $year);
-
-        return self::sanitizeFilename(self::display($base, $revision)).'.pdf';
+        return self::sanitizeFilename(self::formatted($number, $revision, $prefix, $year)).'.pdf';
     }
 
     /**

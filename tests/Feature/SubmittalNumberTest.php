@@ -40,6 +40,17 @@ test('revision suffixes are appended only when the revision is not 00', function
         ->toBe('TR/ARKAN-BP1/UP/2026/001');
 });
 
+test('the full number used for filenames is available for display', function () {
+    expect(SubmittalNumber::formatted('001', '00', 'TR', 2026))
+        ->toBe('TR/ARKAN-BP1/UP/2026/001')
+        ->and(SubmittalNumber::formatted('001', '01', 'TR', 2026))
+        ->toBe('TR/ARKAN-BP1/UP/2026/001-Rev-01')
+        ->and(SubmittalNumber::formatted('006', null, 'TR', 2026))
+        ->toBe('TR/ARKAN-BP1/UP/2026/006')
+        ->and(SubmittalNumber::formatted('TR/ARKAN-BP1/UP/2026/004', '02', 'TR', 2026))
+        ->toBe('TR/ARKAN-BP1/UP/2026/004-Rev-02');
+});
+
 test('generated pdf filenames use the full number and optional revision', function () {
     expect(SubmittalNumber::filename('001', '00', 'TR', 2026))
         ->toBe('TR-ARKAN-BP1-UP-2026-001.pdf')
@@ -60,5 +71,5 @@ test('stored numbers stay as plain sequences', function () {
 
     expect($record->number)->toBe('001')
         ->and($record->toArray()['number'])->toBe('001')
-        ->and($record->toArray())->not->toHaveKey('display_number');
+        ->and($record->toArray()['display_number'])->toBe('TR/ARKAN-BP1/UP/2026/001-Rev-01');
 });

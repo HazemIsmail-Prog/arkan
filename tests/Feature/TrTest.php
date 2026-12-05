@@ -83,7 +83,8 @@ test('users with submittal permission can view the submittals page', function ()
         ->assertSee('TR')
         ->assertSee('Transmittal')
         ->assertSee('Created By')
-        ->assertSee('Actioned By');
+        ->assertSee('Actioned By')
+        ->assertSee('tr.display_number', false);
 });
 
 test('the tr action form is gated by action permission', function () {
@@ -291,7 +292,9 @@ test('a tr can be created with items and a generated pdf attachment', function (
         ->and($response->json('attachments.0.description'))->toBe('TR-ARKAN-BP1-UP-2026-006');
 
     $this->actingAs($user)->getJson('/tr')->assertOk()
-        ->assertJsonPath('data.0.attachments.0.description', 'TR-ARKAN-BP1-UP-2026-006');
+        ->assertJsonPath('data.0.attachments.0.description', 'TR-ARKAN-BP1-UP-2026-006')
+        ->assertJsonPath('data.0.tr_number', '006')
+        ->assertJsonPath('data.0.display_number', 'TR/ARKAN-BP1/UP/2026/006');
 
     $attachment = $tr->attachments()->sole();
     Storage::disk('s3')->assertExists($attachment->path);
