@@ -84,7 +84,8 @@ test('users with submittal permission can view the submittals page', function ()
         ->assertSee('Transmittal')
         ->assertSee('Created By')
         ->assertSee('Actioned By')
-        ->assertSee('tr.display_number', false);
+        ->assertSee('tr.display_number', false)
+        ->assertSee('Un-action');
 });
 
 test('the tr action form is gated by action permission', function () {
@@ -504,6 +505,86 @@ test('a user without approve_tr cannot use the tr action endpoint', function () 
 
     $tr->refresh();
     expect($tr->actioned_by)->toBeNull();
+});
+
+test('an approver can un-action an actioned tr and clear its action values', function () {
+    Storage::fake('s3');
+    $creator = createTrUser(['entry_submittals']);
+    $approver = createTrUser(['entry_submittals', 'action_submittals']);
+
+    $this->actingAs($creator)->postJson('/tr', trPayload([
+        'engineer_approval_comments' => '',
+    ]))->assertCreated();
+
+    $tr = trRecord();
+    $itemId = $tr->items[0]['id'];
+
+    $this->actingAs($approver)
+        ->putJson("/tr/{$tr->id}/action", [
+            'engineer_approval_comments' => 'Approved by engineer',
+            'items' => [['id' => $itemId, 'action' => 'A']],
+        ])
+        ->assertOk();
+
+    $tr->refresh();
+    $path = $tr->attachments()->sole()->path;
+
+    expect($tr->actioned_by)->toBe($approver->id)
+        ->and($tr->items[0]['action'])->toBe('A');
+
+    $response = $this->actingAs($approver)
+        ->postJson("/tr/{$tr->id}/unaction")
+        ->assertOk()
+        ->assertJsonPath('actioned_by', null)
+        ->assertJsonPath('actioned_at', null)
+        ->assertJsonPath('can_action', true)
+        ->assertJsonPath('can_unaction', false);
+
+    $tr->refresh();
+
+    expect($tr->actioned_by)->toBeNull()
+        ->and($tr->actioned_at)->toBeNull()
+        ->and((string) $tr->engineer_approval_comments)->toBe('')
+        ->and($tr->items[0]['action'])->toBeNull()
+        ->and($tr->attachments()->sole()->path)->toBe($path)
+        ->and($response->json('can_update'))->toBeTrue();
+});
+
+test('a user without action permission cannot un-action a tr', function () {
+    Storage::fake('s3');
+    $creator = createTrUser(['entry_submittals']);
+    $approver = createTrUser(['entry_submittals', 'action_submittals']);
+    $viewer = createTrUser(['entry_submittals']);
+
+    $this->actingAs($creator)->postJson('/tr', trPayload())->assertCreated();
+    $tr = trRecord();
+
+    $this->actingAs($approver)
+        ->putJson("/tr/{$tr->id}/action", ['engineer_approval_comments' => 'Approved'])
+        ->assertOk();
+
+    $this->actingAs($viewer)
+        ->postJson("/tr/{$tr->id}/unaction")
+        ->assertForbidden();
+
+    $tr->refresh();
+
+    expect($tr->actioned_by)->toBe($approver->id)
+        ->and($tr->actioned_at)->not->toBeNull();
+});
+
+test('an un-actioned tr cannot be un-actioned again', function () {
+    Storage::fake('s3');
+    $user = createTrUser(['entry_submittals', 'action_submittals']);
+
+    $this->actingAs($user)->postJson('/tr', trPayload())->assertCreated();
+    $tr = trRecord();
+
+    $this->actingAs($user)
+        ->postJson("/tr/{$tr->id}/unaction")
+        ->assertStatus(422);
+
+    expect($tr->fresh()->actioned_at)->toBeNull();
 });
 
 test('an approver can set the action of each saved tr item', function () {

@@ -246,6 +246,50 @@ final class SubmittalSchema
     }
 
     /**
+     * Reset action-only values while preserving the record's entry data.
+     *
+     * Used when an actioned submittal is re-opened for another action.
+     *
+     * @param  array<string, mixed>  $templateData
+     * @return array<string, mixed>
+     */
+    public function resetActionValues(string $type, array $templateData): array
+    {
+        foreach ($this->fields($type) as $field) {
+            if ($this->context($field) !== SubmittalFieldContext::Action) {
+                continue;
+            }
+
+            if ($this->storageKind($field) !== SubmittalStorageKind::TemplateData) {
+                continue;
+            }
+
+            $templateData[$field['storage']['key']] = $field['default'] ?? null;
+        }
+
+        if (! isset($templateData['items']) || ! is_array($templateData['items'])) {
+            return $templateData;
+        }
+
+        $itemFields = $this->itemFields($type);
+
+        foreach ($templateData['items'] as &$item) {
+            if (! is_array($item)) {
+                continue;
+            }
+
+            foreach ($itemFields as $key => $field) {
+                if ($this->context($field) === SubmittalFieldContext::Action) {
+                    $item[$key] = $field['default'] ?? null;
+                }
+            }
+        }
+        unset($item);
+
+        return $templateData;
+    }
+
+    /**
      * Metadata exposed to Alpine components.
      */
     public function frontendSchema(string $type): array

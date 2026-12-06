@@ -143,9 +143,15 @@ TR-Submittals-Report-2026-12-04.pdf
 
 The report and the JSON listing both use `SubmittalListing::filteredQuery()`, so the exported rows always match the current type, filters and ordering. The report is a plain list and does not reuse the baked form template used by generated record PDFs. The endpoint requires one of the submittal view scopes.
 
+### Un-actioning records
+
+Users with the action permission can re-open an actioned record through `POST /{type}/{record}/unaction`. The endpoint clears `actioned_at` and `actioned_by`, resets every `context = 'action'` template field and item value back to its schema default (entry data is preserved), and regenerates the PDF. Attachments are kept as-is. Only actioned records can be un-actioned; the endpoint returns `422` for an un-actioned record and `403` for users without the action permission.
+
+`Submittal::can_unaction` mirrors `can_action`, and the row-actions menu shows an **Un-action** button when it is true. A successful un-action restores the take-action button and increments the listing's unactioned count.
+
 ### Types without action or revision
 
-Types such as `dr` are data-entry only. Set `action_field` and `approval_field` to `null`; `revisionable` defaults to `false` when no revision action exists. The `/action` endpoint returns 404, `can_action`/`can_revise` are false, unactioned counts are always zero, and the UI omits the action modal and revision controls.
+Types such as `dr` are data-entry only. Set `action_field` and `approval_field` to `null`; `revisionable` defaults to `false` when no revision action exists. The `/action` and `/unaction` endpoints return 404, `can_action`/`can_unaction`/`can_revise` are false, unactioned counts are always zero, and the UI omits the action modal and revision controls.
 
 
 ## 3. Add the UI

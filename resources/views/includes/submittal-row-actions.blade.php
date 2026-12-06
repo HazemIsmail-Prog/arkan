@@ -12,6 +12,20 @@
         </flux:tooltip>
     </template>
 
+    <template x-if="{{ $record }}.can_unaction">
+        <flux:tooltip :content="__('Un-action')" position="top">
+            <button
+                type="button"
+                class="submittal-icon-button text-amber-500 dark:text-amber-300"
+                aria-label="{{ __('Un-action') }}"
+                x-on:click="unactionSubmittal({{ $record }})"
+                x-bind:class="{ 'opacity-50 pointer-events-none': unactioning === {{ $record }}.id }"
+            >
+                <flux:icon.arrow-uturn-left class="size-4" />
+            </button>
+        </flux:tooltip>
+    </template>
+
     @if(auth()->user()->hasPermissionTo(\App\Support\SubmittalPermission::ENTRY))
         <template x-if="{{ $record }}.can_revise">
             <flux:tooltip :content="__('Create Revision')" position="top">

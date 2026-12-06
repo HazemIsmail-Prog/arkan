@@ -189,6 +189,7 @@ window.validateSubmittalForm = (form, type, mode = 'all') => {
 window.submittalActionMixin = (type, listName) => ({
     actionForm: {},
     actionSubmitting: false,
+    unactioning: null,
     formatDateTime: window.formatSubmittalDateTime,
     formatDateOnly: window.formatSubmittalDateOnly,
     formatTimeOnly: window.formatSubmittalTimeOnly,
@@ -308,6 +309,44 @@ window.submittalActionMixin = (type, listName) => ({
             })
             .finally(() => {
                 this.actionSubmitting = false;
+            });
+    },
+
+    // Re-open an already actioned record so it can be actioned again.
+    unactionSubmittal(record) {
+        if (! window.canTakeSubmittalsAction || ! record.can_unaction) {
+            return;
+        }
+
+        if (!confirm(`Un-action this ${type.toUpperCase()}? The approval details will be cleared.`)) {
+            return;
+        }
+
+        this.unactioning = record.id;
+        this.error = null;
+
+        axios.post(`/${type}/${record.id}/unaction`)
+            .then(response => {
+                const previous = this[listName].find(item => item.id === response.data.id);
+                const wasActioned = previous && previous.actioned_at;
+                const isActioned = Boolean(response.data.actioned_at);
+
+                this[listName] = this[listName].map(item =>
+                    item.id === response.data.id ? response.data : item
+                );
+
+                if (wasActioned && ! isActioned && typeof this.unactionedCount === 'number') {
+                    this.unactionedCount++;
+                }
+
+                window.refreshSubmittalCounts?.();
+            })
+            .catch(error => {
+                this.error = error.response?.data?.error || `Unable to un-action ${type.toUpperCase()}.`;
+                console.error(error);
+            })
+            .finally(() => {
+                this.unactioning = null;
             });
     },
 });

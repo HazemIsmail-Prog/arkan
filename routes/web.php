@@ -90,6 +90,7 @@ Route::middleware(['auth', 'language'])->group(function () {
             Route::post($type, 'store')->name($type.'.store');
             Route::put($type.'/{record}', 'update')->name($type.'.update');
             Route::put($type.'/{record}/action', 'action')->name($type.'.action');
+            Route::post($type.'/{record}/unaction', 'unaction')->name($type.'.unaction');
             Route::post($type.'/{record}/regenerate', 'regenerate')->name($type.'.regenerate');
             Route::delete($type.'/{record}', 'destroy')->name($type.'.destroy');
         });

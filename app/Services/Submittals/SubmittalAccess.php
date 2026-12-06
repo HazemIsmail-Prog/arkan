@@ -38,4 +38,9 @@ final class SubmittalAccess
             ? 'Actioned submittals cannot be actioned again.'
             : 'Actioned submittals cannot be edited.');
     }
+
+    public function requireActioned(Model $record): void
+    {
+        abort_unless($record->actioned_at, 422, 'Only actioned submittals can be un-actioned.');
+    }
 }

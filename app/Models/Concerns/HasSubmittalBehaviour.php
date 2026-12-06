@@ -24,6 +24,7 @@ trait HasSubmittalBehaviour
         $this->appends = array_merge($this->appends, [
             'can_update',
             'can_action',
+            'can_unaction',
             'can_revise',
             'can_regenerate',
             'can_delete',
@@ -126,6 +127,13 @@ trait HasSubmittalBehaviour
     {
         return $this->definition()->isActionable()
             && ! $this->actioned_at
+            && $this->hasSubmittalPermission(SubmittalPermission::ACTION);
+    }
+
+    public function getCanUnactionAttribute()
+    {
+        return $this->definition()->isActionable()
+            && $this->actioned_at
             && $this->hasSubmittalPermission(SubmittalPermission::ACTION);
     }
 

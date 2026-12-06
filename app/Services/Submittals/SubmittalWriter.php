@@ -4,6 +4,7 @@ namespace App\Services\Submittals;
 
 use App\Services\AttachmentService;
 use App\Support\SubmittalDefinition;
+use App\Support\SubmittalSchema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,10 @@ use Throwable;
  */
 final class SubmittalWriter
 {
-    public function __construct(private readonly SubmittalPdfGenerator $pdf) {}
+    public function __construct(
+        private readonly SubmittalPdfGenerator $pdf,
+        private readonly SubmittalSchema $schema,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $attributes
@@ -56,6 +60,27 @@ final class SubmittalWriter
 
             return $record->load($definition->eagerLoads());
         });
+    }
+
+    /**
+     * Re-open an actioned record by clearing its action stamp and action values.
+     */
+    public function unaction(Model $record, SubmittalDefinition $definition): Model|JsonResponse
+    {
+        return $this->transaction(function () use ($record, $definition): Model {
+            $record->update([
+                'actioned_by' => null,
+                'actioned_at' => null,
+                'template_data' => $this->schema->resetActionValues(
+                    $definition->type,
+                    $record->template_data ?? []
+                ),
+            ]);
+
+            $this->pdf->generate($definition, $record);
+
+            return $record->load($definition->eagerLoads());
+        }, rethrowHttpExceptions: true);
     }
 
     public function delete(Model $record): JsonResponse

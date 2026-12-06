@@ -146,6 +146,22 @@ class SubmittalController extends Controller
         return response()->json($this->writer->regenerate($record, $definition));
     }
 
+    /**
+     * Re-open an actioned record so it can be actioned again.
+     */
+    public function unaction(Request $request)
+    {
+        $definition = $this->resolver->definition($this->resolver->typeFrom($request));
+        abort_unless($definition->isActionable(), 404);
+
+        $this->access->require($request, SubmittalPermission::ACTION);
+
+        $record = $this->resolver->findRecord($request, $definition);
+        $this->access->requireActioned($record);
+
+        return response()->json($this->writer->unaction($record, $definition));
+    }
+
     public function destroy(Request $request)
     {
         $definition = $this->resolver->definition($this->resolver->typeFrom($request));
