@@ -416,7 +416,8 @@ test('the tr index shows who created and who actioned the record', function () {
 
     $this->actingAs($creator)->getJson('/tr')->assertOk()
         ->assertJsonPath('data.0.creator.name', $creator->name)
-        ->assertJsonPath('data.0.actioner', null);
+        ->assertJsonPath('data.0.actioner', null)
+        ->assertJsonPath('data.0.can_unaction', false);
 
     $this->actingAs($approver)->putJson("/tr/{$tr->id}", trPayload([
         'engineer_approval_comments' => 'Approved by engineer',
@@ -428,6 +429,8 @@ test('the tr index shows who created and who actioned the record', function () {
 
     $list = $this->actingAs($approver)->getJson('/tr')->assertOk();
     $list->assertJsonPath('data.0.actioner.name', $approver->name);
+    $list->assertJsonPath('data.0.can_action', false);
+    $list->assertJsonPath('data.0.can_unaction', true);
     expect($list->json('data.0.actioned_at'))->not->toBeNull();
 });
 
