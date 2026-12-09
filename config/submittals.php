@@ -57,4 +57,11 @@ return [
         'schema' => 'submittal-schemas.dr',
     ],
 
+    'ncr' => [
+        'label' => 'NCR',
+        'names' => ['en' => 'NCR', 'ar' => 'تقرير عدم المطابقة'],
+        'model' => Submittal::class,
+        'schema' => 'submittal-schemas.ncr',
+    ],
+
 ];

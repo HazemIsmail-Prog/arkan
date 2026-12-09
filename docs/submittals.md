@@ -151,7 +151,9 @@ Users with the action permission can re-open an actioned record through `POST /{
 
 ### Types without action or revision
 
-Types such as `dr` are data-entry only. Set `action_field` and `approval_field` to `null`; `revisionable` defaults to `false` when no revision action exists. The `/action` and `/unaction` endpoints return 404, `can_action`/`can_unaction`/`can_revise` are false, unactioned counts are always zero, and the UI omits the action modal and revision controls.
+Types such as `dr` and `ncr` are data-entry only. Set `action_field` and `approval_field` to `null`; `revisionable` defaults to `false` when no revision action exists. The `/action` and `/unaction` endpoints return 404, `can_action`/`can_unaction`/`can_revise` are false, unactioned counts are always zero, and the UI omits the action modal and revision controls.
+
+`ncr` also stores the response section (contractor response, action taken and engineer comments) as entry fields, and draws the `Completely`/`Partially`/`None` checkbox from the schema `marks` geometry on the exported PDF.
 
 
 ## 3. Add the UI

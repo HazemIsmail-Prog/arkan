@@ -153,7 +153,8 @@ class TemplatePdfRenderer
                 $fontSize,
                 in_array($key, $data['centered'], true) ? 'C' : 'L',
                 (bool) ($box['fill'] ?? false),
-                $isNumber
+                $isNumber,
+                (string) ($box['valign'] ?? 'M')
             );
         }
     }
@@ -180,13 +181,8 @@ class TemplatePdfRenderer
 
         if (is_array($source)) {
             [$attribute, $part] = $source;
-            [$day, $month, $year] = $this->dateParts(data_get($model, $attribute));
 
-            return match ($part) {
-                'd' => $day,
-                'm' => $month,
-                default => $year,
-            };
+            return $this->formatDate(data_get($model, $attribute), (string) $part);
         }
 
         return data_get($model, $source);
@@ -347,7 +343,8 @@ class TemplatePdfRenderer
         float $fontSize = 8,
         string $align = 'L',
         bool $fill = false,
-        bool $shrink = false
+        bool $shrink = false,
+        string $valign = 'M'
     ): void {
         if ($value === null) {
             return;
@@ -393,7 +390,7 @@ class TemplatePdfRenderer
             false,
             true,
             $h,
-            'M',
+            $valign,
             true
         );
     }
@@ -463,24 +460,22 @@ class TemplatePdfRenderer
     }
 
     /**
-     * @return array{0: string, 1: string, 2: string} d, m, Y
+     * Format a stored date with any PHP date() pattern ("d", "m", "d/m/Y", ...).
      */
-    private function dateParts(mixed $date): array
+    private function formatDate(mixed $date, string $format): string
     {
         if ($date instanceof DateTimeInterface) {
-            return [$date->format('d'), $date->format('m'), $date->format('Y')];
+            return $date->format($format);
         }
 
         $value = trim((string) $date);
 
         if ($value !== '' && preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})/', $value, $matches)) {
-            return [
-                str_pad($matches[3], 2, '0', STR_PAD_LEFT),
-                str_pad($matches[2], 2, '0', STR_PAD_LEFT),
-                $matches[1],
-            ];
+            $timestamp = mktime(0, 0, 0, (int) $matches[2], (int) $matches[3], (int) $matches[1]);
+
+            return $timestamp ? date($format, $timestamp) : '';
         }
 
-        return ['', '', ''];
+        return '';
     }
 }

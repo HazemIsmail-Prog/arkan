@@ -18,6 +18,7 @@
             'rfsa' => ['label' => __('RFSA'), 'panel' => 'rfsa-tab-panel', 'heading' => __('Request for Sub-contractor Approval')],
             'mir' => ['label' => __('MIR'), 'panel' => 'mir-tab-panel', 'heading' => __('Material Inspection Request')],
             'dr' => ['label' => __('DR'), 'panel' => 'dr-tab-panel', 'heading' => __("Contractor's Daily Report")],
+            'ncr' => ['label' => __('NCR'), 'panel' => 'ncr-tab-panel', 'heading' => __('Non-Conformance Report')],
         ];
     @endphp
     <script>
@@ -69,6 +70,7 @@
                         @elseif($activeType === 'rfsa') x-data="rfsaComponent()"
                         @elseif($activeType === 'mir') x-data="mirComponent()"
                         @elseif($activeType === 'dr') x-data="drComponent()"
+                        @elseif($activeType === 'ncr') x-data="ncrComponent()"
                         @endif
                         x-on:attachment-updated.window="handleAttachmentUpdatedEvent"
                         x-on:attachment-added.window="handleAttachmentAddedEvent"
@@ -230,6 +232,20 @@
                                             </tr>
                                             <tr>
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.dr_number" /></th>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
+                                                <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
+                                                <th></th>
+                                                <th></th>
+                                                <th><flux:button variant="outline" @click="clearFilters">{{ __('Clear Filters') }}</flux:button></th>
+                                            </tr>
+                                        @elseif($activeType === 'ncr')
+                                            <tr>
+                                                <th>{{ __('NCR #') }}</th><th>{{ __('Rev') }}</th><th>{{ __('Date') }}</th>
+                                                <th>{{ __('Description') }}</th>
+                                                <th>{{ __('Created By') }}</th><th></th>
+                                            </tr>
+                                            <tr>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.ncr_number" /></th>
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
                                                 <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
                                                 <th></th>
@@ -481,6 +497,38 @@
                                                             </template>
                                                             <div class="flex gap-1 justify-end items-center">
                                                                 @include('includes.submittal-row-actions', ['record' => 'dr', 'onRevise' => 'showRevisionFormModal(dr)', 'onEdit' => 'showEditFormModal(dr)', 'onDelete' => 'deleteDr(dr)', 'deleting' => 'deleting === dr.id'])
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        @elseif($activeType === 'ncr')
+                                            <template x-if="ncrs.length === 0"><tr><td colspan="6" class="text-center text-gray-400 py-8">{{ __('No NCRs found.') }}</td></tr></template>
+                                            <template x-for="ncr in ncrs" :key="ncr.id + getLastUpdatedAttachment(ncr)">
+                                                <tr>
+                                                    <td class="whitespace-nowrap" x-text="ncr.display_number"></td>
+                                                    <td x-text="ncr.revision"></td>
+                                                    <td class="whitespace-nowrap" x-text="formatDate(ncr.date)"></td>
+                                                    <td class="align-top whitespace-pre-line" x-text="ncr.description || '—'"></td>
+                                                    <td class="align-top">
+                                                        <div class="min-w-44 py-1">
+                                                            <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="ncr.creator?.name || '—'"></div>
+                                                            <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500" x-text="ncr.creator?.company_name || ''"></div>
+                                                            <div class="mt-2 flex flex-col text-xs text-zinc-500 dark:text-zinc-400">
+                                                                <span class="font-medium text-zinc-600 dark:text-zinc-300" x-text="formatDateOnly(ncr.created_at)"></span>
+                                                                <span x-text="formatTimeOnly(ncr.created_at)"></span>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <div class="flex flex-col items-end gap-2">
+                                                            <template x-if="ncr.can_view_attachment">
+                                                                <div x-data="{ attachable: ncr, attachable_type: 'submittal' }">
+                                                                    @include('includes.attachments-list')
+                                                                </div>
+                                                            </template>
+                                                            <div class="flex gap-1 justify-end items-center">
+                                                                @include('includes.submittal-row-actions', ['record' => 'ncr', 'onRevise' => 'showRevisionFormModal(ncr)', 'onEdit' => 'showEditFormModal(ncr)', 'onDelete' => 'deleteNcr(ncr)', 'deleting' => 'deleting === ncr.id'])
                                                             </div>
                                                         </div>
                                                     </td>
