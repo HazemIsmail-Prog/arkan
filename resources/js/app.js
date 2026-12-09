@@ -19,6 +19,7 @@ import './alpineComponents/ir';
 import './alpineComponents/mir';
 import './alpineComponents/dr';
 import './alpineComponents/ncr';
+import './alpineComponents/svn';
 import './alpineComponents/rfsa';
 import './alpineComponents/rfssa';
 import './alpineComponents/submittals';

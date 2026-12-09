@@ -40,7 +40,7 @@
                         <flux:navlist.item
                             icon="folder-open"
                             :href="route('submittals.index')"
-                            :current="request()->routeIs('submittals.*') || request()->routeIs('tr.*') || request()->routeIs('ir.*') || request()->routeIs('rfssa.*') || request()->routeIs('rfsa.*') || request()->routeIs('mir.*') || request()->routeIs('dr.*') || request()->routeIs('ncr.*')"
+                            :current="request()->routeIs('submittals.*') || request()->routeIs('tr.*') || request()->routeIs('ir.*') || request()->routeIs('rfssa.*') || request()->routeIs('rfsa.*') || request()->routeIs('mir.*') || request()->routeIs('dr.*') || request()->routeIs('ncr.*') || request()->routeIs('svn.*')"
                             wire:navigate
                             x-data="{ count: {{ $unactionedSubmittalsCount }} }"
                             x-on:submittal-counts-updated.window="count = $event.detail.total"

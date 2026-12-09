@@ -19,6 +19,7 @@
             'mir' => ['label' => __('MIR'), 'panel' => 'mir-tab-panel', 'heading' => __('Material Inspection Request')],
             'dr' => ['label' => __('DR'), 'panel' => 'dr-tab-panel', 'heading' => __("Contractor's Daily Report")],
             'ncr' => ['label' => __('NCR'), 'panel' => 'ncr-tab-panel', 'heading' => __('Non-Conformance Report')],
+            'svn' => ['label' => __('SVN'), 'panel' => 'svn-tab-panel', 'heading' => __('Safety, Health, and Environment Violation Notice')],
         ];
     @endphp
     <script>
@@ -71,6 +72,7 @@
                         @elseif($activeType === 'mir') x-data="mirComponent()"
                         @elseif($activeType === 'dr') x-data="drComponent()"
                         @elseif($activeType === 'ncr') x-data="ncrComponent()"
+                        @elseif($activeType === 'svn') x-data="svnComponent()"
                         @endif
                         x-on:attachment-updated.window="handleAttachmentUpdatedEvent"
                         x-on:attachment-added.window="handleAttachmentAddedEvent"
@@ -246,6 +248,20 @@
                                             </tr>
                                             <tr>
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.ncr_number" /></th>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
+                                                <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
+                                                <th></th>
+                                                <th></th>
+                                                <th><flux:button variant="outline" @click="clearFilters">{{ __('Clear Filters') }}</flux:button></th>
+                                            </tr>
+                                        @elseif($activeType === 'svn')
+                                            <tr>
+                                                <th>{{ __('SVN #') }}</th><th>{{ __('Rev') }}</th><th>{{ __('Date') }}</th>
+                                                <th>{{ __('Description') }}</th>
+                                                <th>{{ __('Created By') }}</th><th></th>
+                                            </tr>
+                                            <tr>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.svn_number" /></th>
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
                                                 <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
                                                 <th></th>
@@ -529,6 +545,38 @@
                                                             </template>
                                                             <div class="flex gap-1 justify-end items-center">
                                                                 @include('includes.submittal-row-actions', ['record' => 'ncr', 'onRevise' => 'showRevisionFormModal(ncr)', 'onEdit' => 'showEditFormModal(ncr)', 'onDelete' => 'deleteNcr(ncr)', 'deleting' => 'deleting === ncr.id'])
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        @elseif($activeType === 'svn')
+                                            <template x-if="svns.length === 0"><tr><td colspan="6" class="text-center text-gray-400 py-8">{{ __('No SVNs found.') }}</td></tr></template>
+                                            <template x-for="svn in svns" :key="svn.id + getLastUpdatedAttachment(svn)">
+                                                <tr>
+                                                    <td class="whitespace-nowrap" x-text="svn.display_number"></td>
+                                                    <td x-text="svn.revision"></td>
+                                                    <td class="whitespace-nowrap" x-text="formatDate(svn.date)"></td>
+                                                    <td class="align-top whitespace-pre-line" x-text="svn.description || '—'"></td>
+                                                    <td class="align-top">
+                                                        <div class="min-w-44 py-1">
+                                                            <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="svn.creator?.name || '—'"></div>
+                                                            <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500" x-text="svn.creator?.company_name || ''"></div>
+                                                            <div class="mt-2 flex flex-col text-xs text-zinc-500 dark:text-zinc-400">
+                                                                <span class="font-medium text-zinc-600 dark:text-zinc-300" x-text="formatDateOnly(svn.created_at)"></span>
+                                                                <span x-text="formatTimeOnly(svn.created_at)"></span>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <div class="flex flex-col items-end gap-2">
+                                                            <template x-if="svn.can_view_attachment">
+                                                                <div x-data="{ attachable: svn, attachable_type: 'submittal' }">
+                                                                    @include('includes.attachments-list')
+                                                                </div>
+                                                            </template>
+                                                            <div class="flex gap-1 justify-end items-center">
+                                                                @include('includes.submittal-row-actions', ['record' => 'svn', 'onRevise' => 'showRevisionFormModal(svn)', 'onEdit' => 'showEditFormModal(svn)', 'onDelete' => 'deleteSvn(svn)', 'deleting' => 'deleting === svn.id'])
                                                             </div>
                                                         </div>
                                                     </td>

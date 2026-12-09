@@ -21,6 +21,12 @@ use setasign\Fpdi\Tcpdf\Fpdi;
 class TemplatePdfRenderer
 {
     /**
+     * Tick drawn in place of a cross in checkbox marks. Helvetica has no
+     * tick glyph, so marks use DejaVu Sans Bold (U+2713 CHECK MARK).
+     */
+    private const TICK = "\u{2713}";
+
+    /**
      * Render a flattened, filled document.
      */
     public function render(SubmittalDefinition $definition, Model $model): string
@@ -82,6 +88,12 @@ class TemplatePdfRenderer
         $this->drawFields($pdf, $data, $config['value_map'] ?? [], $model, $definition);
 
         foreach ($data['rows'] as $row) {
+            if ($row['tick'] ?? false) {
+                $this->drawTickMark($pdf, $row['x'], $row['y'], $row['w'], $row['h']);
+
+                continue;
+            }
+
             $this->drawCell(
                 $pdf,
                 $row['x'],
@@ -223,6 +235,7 @@ class TemplatePdfRenderer
 
         $options = $config[$block['options'] ?? $rows['options'] ?? ''] ?? [];
         $centered = $block['centered'] ?? $rows['centered'] ?? [];
+        $height = $config[$block['height'] ?? $rows['height']] ?? 8.0;
         $cells = [];
 
         foreach ($config[$block['y'] ?? $rows['y']] as $index => $y) {
@@ -231,12 +244,28 @@ class TemplatePdfRenderer
             }
 
             $item = $blockItems[$index];
+            $rowHeight = is_array($height)
+                ? (float) ($height[$index] ?? $height[array_key_last($height)] ?? 8.0)
+                : (float) $height;
 
             foreach ($config[$block['columns'] ?? $rows['columns']] as $key => $column) {
-                $value = data_get($item, $key);
+                $value = data_get($item, $column['source'] ?? $key);
+
+                // A conditional column only draws for matching values (for
+                // example a tick in the selected A/B/C column).
+                $tick = false;
+
+                if (array_key_exists('when', $column)) {
+                    if (trim((string) $value) !== (string) $column['when']) {
+                        continue;
+                    }
+
+                    $tick = array_key_exists('mark', $column);
+                }
+
                 $align = in_array($key, $centered, true) ? 'C' : 'L';
 
-                if (array_key_exists($key, $options)) {
+                if (! $tick && array_key_exists($key, $options)) {
                     // Codes only (SD, 1, A, ...); the label map is for reference.
                     $value = $this->normalizeCode($value, $options[$key]);
                     $align = 'C';
@@ -246,8 +275,9 @@ class TemplatePdfRenderer
                     'x' => $column['x'],
                     'y' => $y,
                     'w' => $column['w'],
-                    'h' => $config[$block['height'] ?? $rows['height']],
+                    'h' => $rowHeight,
                     'value' => $value,
+                    'tick' => $tick,
                     'font_size' => (float) ($block['font_size'] ?? $rows['font_size'] ?? 8),
                     'align' => $align,
                 ];
@@ -278,25 +308,48 @@ class TemplatePdfRenderer
 
         $box = $boxes[$key];
 
-        $pdf->SetFont('helvetica', 'B', 9);
+        $this->drawTickMark($pdf, (float) $box['x'], (float) $box['y'], (float) $box['w'], (float) $box['h']);
+    }
+
+    /**
+     * Draw a tick centred in the given rectangle.
+     *
+     * The tick is drawn in a virtual cell 1.5x taller than the box, centred
+     * on it: DejaVu's line height is well above the tick's visible ink, so
+     * fitting the glyph to the box height itself would shrink the tick far
+     * below the size the box allows.
+     */
+    private function drawTickMark(Fpdi $pdf, float $x, float $y, float $w, float $h): void
+    {
+        // Size the tick by its visible ink (0.533em tall, 0.838em advance
+        // in DejaVu Sans) rather than by the font's line height, aiming for
+        // ink about 62% of the box height.
+        $fontSize = max(1.0, min($w / 0.838, $h * 0.62 / 0.533));
+
+        $cellHeight = $h * 1.5;
+        $paddings = $pdf->getCellPaddings();
+
+        $pdf->setCellPaddings(0, 0, 0, 0);
+        $pdf->SetFont('dejavusansb', '', $fontSize);
         $pdf->MultiCell(
-            $box['w'],
-            $box['h'],
-            'X',
+            $w,
+            $cellHeight,
+            self::TICK,
             0,
             'C',
             false,
             1,
-            $box['x'],
-            $box['y'],
+            $x,
+            $y - ($cellHeight - $h) / 2,
             true,
             0,
             false,
             true,
-            $box['h'],
+            $cellHeight,
             'M',
             true
         );
+        $pdf->setCellPaddings($paddings['L'], $paddings['T'], $paddings['R'], $paddings['B']);
     }
 
     private function drawComments(Fpdi $pdf, array $comments, mixed $value): void

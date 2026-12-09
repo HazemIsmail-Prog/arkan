@@ -151,9 +151,11 @@ Users with the action permission can re-open an actioned record through `POST /{
 
 ### Types without action or revision
 
-Types such as `dr` and `ncr` are data-entry only. Set `action_field` and `approval_field` to `null`; `revisionable` defaults to `false` when no revision action exists. The `/action` and `/unaction` endpoints return 404, `can_action`/`can_unaction`/`can_revise` are false, unactioned counts are always zero, and the UI omits the action modal and revision controls.
+Types such as `dr`, `ncr`, and `svn` are data-entry only. Set `action_field` and `approval_field` to `null`; `revisionable` defaults to `false` when no revision action exists. The `/action` and `/unaction` endpoints return 404, `can_action`/`can_unaction`/`can_revise` are false, unactioned counts are always zero, and the UI omits the action modal and revision controls.
 
-`ncr` also stores the response section (contractor response, action taken and engineer comments) as entry fields, and draws the `Completely`/`Partially`/`None` checkbox from the schema `marks` geometry on the exported PDF.
+`ncr` and `svn` also store their response sections (contractor response, action taken and engineer comments) as entry fields, and draw the `Completely`/`Partially`/`None` checkbox from the schema `marks` geometry on the exported PDF.
+
+`svn` uses the repeatable row machinery for its seven item-description rows. Row columns can read a different item key through `source` and only draw for a matching code through `when` plus `mark`, which is how the selected `A`/`B`/`C` action code produces a tick in the correct column. Row geometry accepts either one height or a list of per-row heights when the form's rows are uneven.
 
 
 ## 3. Add the UI

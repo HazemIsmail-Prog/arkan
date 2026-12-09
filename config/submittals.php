@@ -64,4 +64,11 @@ return [
         'schema' => 'submittal-schemas.ncr',
     ],
 
+    'svn' => [
+        'label' => 'SVN',
+        'names' => ['en' => 'SVN', 'ar' => 'إشعار مخالفة السلامة والصحة والبيئة'],
+        'model' => Submittal::class,
+        'schema' => 'submittal-schemas.svn',
+    ],
+
 ];
