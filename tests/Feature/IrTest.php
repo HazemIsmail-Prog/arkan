@@ -4,6 +4,7 @@ use App\Models\Company;
 use App\Models\Permission;
 use App\Models\Submittal;
 use App\Models\User;
+use App\Support\SubmittalSchema;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Storage;
 
@@ -309,4 +310,50 @@ test('an actioned ir cannot be edited through the data-entry endpoint', function
 
     expect($ir->fresh()->description)->toBe('Fire fighting inspection')
         ->and($ir->fresh()->actioned_by)->toBe($user->id);
+});
+
+test('the ir pdf places the creator name and signature in the project manager container', function () {
+    $pdf = app(SubmittalSchema::class)->pdfConfig('ir');
+
+    // Body of the "Project Manager" box in the IR template (points,
+    // top-left origin): x 387.7-559.1, y 546.6-574.8.
+    $insideProjectManager = function (array $box): bool {
+        return $box['x'] >= 387.7
+            && $box['x'] + $box['w'] <= 559.1
+            && $box['y'] >= 546.6
+            && $box['y'] + $box['h'] <= 574.8;
+    };
+
+    $name = $pdf['fields']['subcontractor_name'] ?? null;
+    $signature = collect($pdf['images'] ?? [])
+        ->firstWhere('attribute', 'creator.signature_path');
+
+    expect($pdf['value_map']['subcontractor_name'] ?? null)->toBe('creator.name')
+        ->and($name)->not->toBeNull()
+        ->and($insideProjectManager($name))->toBeTrue()
+        ->and($signature)->not->toBeNull()
+        ->and($insideProjectManager($signature))->toBeTrue();
+});
+
+test('the ir pdf places the actioner name and signature inside the engineer rep row', function () {
+    $pdf = app(SubmittalSchema::class)->pdfConfig('ir');
+
+    // "Engineer's Rep." name/signature cell in the IR template (points,
+    // top-left origin): x 186.4-415.6, y 727.8-756.2.
+    $insideEngineerRepRow = function (array $box): bool {
+        return $box['x'] >= 186.4
+            && $box['x'] + $box['w'] <= 415.6
+            && $box['y'] >= 727.8
+            && $box['y'] + $box['h'] <= 756.2;
+    };
+
+    $name = $pdf['fields']['engineer_rep_name'] ?? null;
+    $signature = collect($pdf['images'] ?? [])
+        ->firstWhere('attribute', 'actioner.signature_path');
+
+    expect($pdf['value_map']['engineer_rep_name'] ?? null)->toBe('actioner.name')
+        ->and($name)->not->toBeNull()
+        ->and($insideEngineerRepRow($name))->toBeTrue()
+        ->and($signature)->not->toBeNull()
+        ->and($insideEngineerRepRow($signature))->toBeTrue();
 });
