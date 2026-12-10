@@ -57,6 +57,34 @@ return [
         'schema' => 'submittal-schemas.dr',
     ],
 
+    'dr2' => [
+        'label' => 'DR2',
+        'names' => ['en' => 'DR 2 - Main Contractor Machinery', 'ar' => 'التقرير اليومي - معدات المقاول الرئيسي'],
+        'model' => Submittal::class,
+        'schema' => 'submittal-schemas.dr2',
+    ],
+
+    'dr3' => [
+        'label' => 'DR3',
+        'names' => ['en' => 'DR 3 - Sub Contractor', 'ar' => 'التقرير اليومي - المقاول من الباطن'],
+        'model' => Submittal::class,
+        'schema' => 'submittal-schemas.dr3',
+    ],
+
+    'dr4' => [
+        'label' => 'DR4',
+        'names' => ['en' => 'DR 4 - Sub Contractor Machinery', 'ar' => 'التقرير اليومي - معدات المقاول من الباطن'],
+        'model' => Submittal::class,
+        'schema' => 'submittal-schemas.dr4',
+    ],
+
+    'dr5' => [
+        'label' => 'DR5',
+        'names' => ['en' => 'DR 5 - Material Delivery', 'ar' => 'التقرير اليومي - تسليم المواد'],
+        'model' => Submittal::class,
+        'schema' => 'submittal-schemas.dr5',
+    ],
+
     'ncr' => [
         'label' => 'NCR',
         'names' => ['en' => 'NCR', 'ar' => 'تقرير عدم المطابقة'],

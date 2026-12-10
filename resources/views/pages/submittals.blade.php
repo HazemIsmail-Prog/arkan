@@ -21,6 +21,18 @@
             'ncr' => ['label' => __('NCR'), 'panel' => 'ncr-tab-panel', 'heading' => __('Non-Conformance Report')],
             'svn' => ['label' => __('SVN'), 'panel' => 'svn-tab-panel', 'heading' => __('Safety, Health, and Environment Violation Notice')],
         ];
+        // The five DR sheets live under the single DR top tab as sub-tabs.
+        $drFamily = [
+            'dr' => ['label' => __("Contractor's Daily Report"), 'heading' => __("Contractor's Daily Report")],
+            'dr2' => ['label' => __("Contractor's Daily Report - Main Contractor Machinery"), 'heading' => __("Contractor's Daily Report - Main Contractor Machinery")],
+            'dr3' => ['label' => __("Contractor's Daily Report - Sub Contractor"), 'heading' => __("Contractor's Daily Report - Sub Contractor")],
+            'dr4' => ['label' => __("Contractor's Daily Report - Sub Contractor Machinery"), 'heading' => __("Contractor's Daily Report - Sub Contractor Machinery")],
+            'dr5' => ['label' => __("Contractor's Daily Report - Material Delivery"), 'heading' => __("Contractor's Daily Report - Material Delivery")],
+        ];
+        $isDrFamily = array_key_exists($activeType, $drFamily);
+        if ($isDrFamily) {
+            $activeLabel = $drFamily[$activeType]['label'];
+        }
     @endphp
     <script>
         window.submittalSchemas = @json($submittalSchemas);
@@ -32,23 +44,24 @@
     </script>
 
     <div>
-        <div class="flex h-full w-full flex-1 flex-col gap-4 rounded-xl">
-            <div class="flex items-center justify-between mb-2">
+        <div class="flex h-full w-full flex-1 flex-col gap-6 rounded-xl">
+            <div class="flex items-center justify-between">
                 <h2 class="text-2xl font-semibold">{{ __('Submittals') }}</h2>
             </div>
 
-            <div role="tablist" class="flex items-center gap-4 border-b border-zinc-200 dark:border-zinc-700">
+            <div role="tablist" class="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-zinc-200 dark:border-zinc-700">
                 @foreach ($tabs as $type => $tab)
                     @if($canViewSubmittals)
+                        @php($tabSelected = $activeType === $type || ($type === 'dr' && $isDrFamily))
                         <a
                             href="{{ route($type.'.index') }}"
                             role="tab"
                             aria-controls="{{ $tab['panel'] }}"
-                            aria-selected="{{ $activeType === $type ? 'true' : 'false' }}"
+                            aria-selected="{{ $tabSelected ? 'true' : 'false' }}"
                             @class([
-                                'inline-flex items-center gap-2 px-1 pb-2 text-sm font-medium border-b-2 -mb-px',
-                                'border-blue-500 text-blue-600 dark:text-blue-400' => $activeType === $type,
-                                'border-transparent text-zinc-500 hover:text-zinc-700 dark:text-zinc-400' => $activeType !== $type,
+                                'inline-flex items-center gap-2 px-3 pt-2 pb-3 text-sm font-medium border-b-2 -mb-px',
+                                'border-blue-500 text-blue-600 dark:text-blue-400' => $tabSelected,
+                                'border-transparent text-zinc-500 hover:text-zinc-700 dark:text-zinc-400' => ! $tabSelected,
                             ])
                         >
                             <span>{{ $tab['label'] }}</span>
@@ -63,14 +76,19 @@
             </div>
 
             @if($canViewSubmittals)
-                <div id="{{ $tabs[$activeType]['panel'] }}" role="tabpanel" class="flex flex-col gap-4">
+                <div id="{{ $isDrFamily ? 'dr-tab-panel' : $tabs[$activeType]['panel'] }}" role="tabpanel" class="flex flex-col gap-4">
                     <div
+                        class="flex flex-col gap-5"
                         @if($activeType === 'tr') x-data="trComponent()"
                         @elseif($activeType === 'ir') x-data="irComponent()"
                         @elseif($activeType === 'rfssa') x-data="rfssaComponent()"
                         @elseif($activeType === 'rfsa') x-data="rfsaComponent()"
                         @elseif($activeType === 'mir') x-data="mirComponent()"
                         @elseif($activeType === 'dr') x-data="drComponent()"
+                        @elseif($activeType === 'dr2') x-data="dr2Component()"
+                        @elseif($activeType === 'dr3') x-data="dr3Component()"
+                        @elseif($activeType === 'dr4') x-data="dr4Component()"
+                        @elseif($activeType === 'dr5') x-data="dr5Component()"
                         @elseif($activeType === 'ncr') x-data="ncrComponent()"
                         @elseif($activeType === 'svn') x-data="svnComponent()"
                         @endif
@@ -96,7 +114,7 @@
                         <div class="flex items-center justify-between">
                             <div class="flex items-center gap-3">
                                 <h3 class="text-lg font-semibold">
-                                    {{ $tabs[$activeType]['heading'] }} <span class="text-gray-500 text-xs" x-text="total"></span>
+                                    {{ $isDrFamily ? $drFamily[$activeType]['heading'] : $tabs[$activeType]['heading'] }} <span class="text-gray-500 text-xs" x-text="total"></span>
                                 </h3>
                                 @if($actionable)
                                     <span x-show="unactionedCount > 0" x-cloak class="inline-flex items-center rounded-full bg-red-100 px-2.5 py-1 text-xs font-medium text-red-700 dark:bg-red-900/40 dark:text-red-200">
@@ -105,7 +123,7 @@
                                     </span>
                                 @endif
                             </div>
-                            <div class="flex items-center gap-2">
+                            <div class="flex items-center gap-3">
                                 <flux:button
                                     variant="outline"
                                     type="button"
@@ -121,6 +139,21 @@
                                 @endif
                             </div>
                         </div>
+
+                        @if($isDrFamily)
+                            <div class="flex flex-wrap items-center gap-3">
+                                @foreach($drFamily as $drType => $drTab)
+                                    <a
+                                        href="{{ route($drType.'.index') }}"
+                                        @class([
+                                            'inline-flex items-center rounded-full px-4 py-1.5 text-sm font-medium',
+                                            'bg-blue-600 text-white' => $activeType === $drType,
+                                            'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700' => $activeType !== $drType,
+                                        ])
+                                    >{{ $drTab['label'] }}</a>
+                                @endforeach
+                            </div>
+                        @endif
 
                         <div class="flex flex-col gap-4">
                             <div class="table-container">
@@ -226,14 +259,14 @@
                                                 </th>
                                                 <th><flux:button variant="outline" @click="clearFilters">{{ __('Clear Filters') }}</flux:button></th>
                                             </tr>
-                                        @elseif($activeType === 'dr')
+                                        @elseif($isDrFamily)
                                             <tr>
                                                 <th>{{ __('DR #') }}</th><th>{{ __('Rev') }}</th><th>{{ __('Date') }}</th>
                                                 <th>{{ __('Description') }}</th>
                                                 <th>{{ __('Created By') }}</th><th></th>
                                             </tr>
                                             <tr>
-                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.dr_number" /></th>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.{{ $activeType }}_number" /></th>
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
                                                 <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
                                                 <th></th>
@@ -486,7 +519,7 @@
                                                     </td>
                                                 </tr>
                                             </template>
-                                        @elseif($activeType === 'dr')
+                                        @elseif($isDrFamily)
                                             <template x-if="drs.length === 0"><tr><td colspan="6" class="text-center text-gray-400 py-8">{{ __('No DRs found.') }}</td></tr></template>
                                             <template x-for="dr in drs" :key="dr.id + getLastUpdatedAttachment(dr)">
                                                 <tr>
@@ -512,7 +545,7 @@
                                                                 </div>
                                                             </template>
                                                             <div class="flex gap-1 justify-end items-center">
-                                                                @include('includes.submittal-row-actions', ['record' => 'dr', 'onRevise' => 'showRevisionFormModal(dr)', 'onEdit' => 'showEditFormModal(dr)', 'onDelete' => 'deleteDr(dr)', 'deleting' => 'deleting === dr.id'])
+                                                                @include('includes.submittal-row-actions', ['record' => 'dr', 'onRevise' => 'showRevisionFormModal(dr)', 'onCopy' => 'showCopyFormModal(dr)', 'onEdit' => 'showEditFormModal(dr)', 'onDelete' => 'deleteDr(dr)', 'deleting' => 'deleting === dr.id'])
                                                             </div>
                                                         </div>
                                                     </td>

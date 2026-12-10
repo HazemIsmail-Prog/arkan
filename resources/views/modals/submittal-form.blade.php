@@ -135,7 +135,7 @@
                                                         @endforeach
                                                     </flux:select>
                                                 @else
-                                                    <flux:input x-model="entry.item.{{ $key }}" type="{{ $inputType === 'number' ? 'number' : 'text' }}" />
+                                                    <flux:input x-model="entry.item.{{ $key }}" type="{{ $inputType === 'number' ? 'number' : ($inputType === 'date' ? 'date' : 'text') }}" />
                                                 @endif
                                                 <p class="mt-1 text-xs text-red-600 dark:text-red-400" x-show="errorFor('items.' + entry.index + '.{{ $key }}')" x-text="errorFor('items.' + entry.index + '.{{ $key }}')"></p>
                                             </td>
@@ -189,7 +189,7 @@
                                                 @endforeach
                                             </flux:select>
                                         @else
-                                            <flux:input x-model="form.items[index].{{ $key }}" type="{{ $inputType === 'number' ? 'number' : 'text' }}" />
+                                            <flux:input x-model="form.items[index].{{ $key }}" type="{{ $inputType === 'number' ? 'number' : ($inputType === 'date' ? 'date' : 'text') }}" />
                                         @endif
                                         <p class="mt-1 text-xs text-red-600 dark:text-red-400" x-show="errorFor('items.' + index + '.{{ $key }}')" x-text="errorFor('items.' + index + '.{{ $key }}')"></p>
                                     </td>

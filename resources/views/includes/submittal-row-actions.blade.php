@@ -1,4 +1,4 @@
-<div class="flex gap-1 justify-end items-center">
+<div class="flex gap-2 justify-end items-center">
     <template x-if="{{ $record }}.can_action">
         <flux:tooltip :content="__('Take Action')" position="top">
             <button
@@ -39,6 +39,19 @@
                 </button>
             </flux:tooltip>
         </template>
+
+        @if(isset($onCopy))
+            <flux:tooltip :content="__('Copy')" position="top">
+                <button
+                    type="button"
+                    class="submittal-icon-button text-violet-500 dark:text-violet-300"
+                    aria-label="{{ __('Copy') }}"
+                    x-on:click="{{ $onCopy }}"
+                >
+                    <flux:icon.document-duplicate class="size-4" />
+                </button>
+            </flux:tooltip>
+        @endif
 
         <template x-if="{{ $record }}.can_regenerate">
             <flux:tooltip :content="__('Regenerate PDF')" position="top">

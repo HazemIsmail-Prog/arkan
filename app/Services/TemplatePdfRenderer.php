@@ -231,6 +231,14 @@ class TemplatePdfRenderer
             ? $items->where($groupField, $block['group'] ?? null)
             : $items;
 
+        // A block may continue a group that an earlier block already printed
+        // (for example a form whose table repeats its header mid-page).
+        $offset = (int) ($block['offset'] ?? 0);
+
+        if ($offset > 0) {
+            $blockItems = $blockItems->slice($offset);
+        }
+
         $blockItems = $blockItems->take($block['max'] ?? $rows['max'] ?? PHP_INT_MAX)->values();
 
         $options = $config[$block['options'] ?? $rows['options'] ?? ''] ?? [];
@@ -250,6 +258,10 @@ class TemplatePdfRenderer
 
             foreach ($config[$block['columns'] ?? $rows['columns']] as $key => $column) {
                 $value = data_get($item, $column['source'] ?? $key);
+
+                if (isset($column['format'])) {
+                    $value = $this->formatDate($value, (string) $column['format']);
+                }
 
                 // A conditional column only draws for matching values (for
                 // example a tick in the selected A/B/C column).

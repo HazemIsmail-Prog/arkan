@@ -207,6 +207,24 @@ document.addEventListener('alpine:init', () => {
             Flux.modal('dr-form-modal').show();
         },
 
+        showCopyFormModal(dr) {
+            this.form = {
+                ...this.getEmptyForm(),
+                ...dr,
+                id: null,
+                dr_number: this.nextDrNumber,
+                revision: '00',
+                date: window.trCurrentDate || dr.date || '',
+                items: (dr.items || []).map((item) => ({
+                    ...this.emptyItem(item.group || 'staff'),
+                    ...item,
+                    id: null,
+                })),
+            };
+            this.clearFormErrors();
+            Flux.modal('dr-form-modal').show();
+        },
+
         submitForm() {
             const errors = window.validateSubmittalForm(this.form, 'dr');
 

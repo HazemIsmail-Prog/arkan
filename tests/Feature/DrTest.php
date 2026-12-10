@@ -98,7 +98,9 @@ test('users with submittal permission can view the dr page', function () {
         ->assertSee('Contractor&#039;s Daily Report', false)
         ->assertDontSee('dr-action-modal')
         ->assertSee('Main Contractor&#039;s Staff', false)
-        ->assertSee('Main Contractor&#039;s Labour', false);
+        ->assertSee('Main Contractor&#039;s Labour', false)
+        ->assertSee('showCopyFormModal(dr)', false)
+        ->assertSee('Create Contractor&#039;s Daily Report', false);
 });
 
 test('a dr can be created with two item groups, totals and a generated pdf', function () {
