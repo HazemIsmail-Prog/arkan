@@ -28,6 +28,10 @@ class TemplatePdfRenderer
 
     /**
      * Render a flattened, filled document.
+     *
+     * A type may declare several printed `pages` (one baked template each,
+     * rendered in order into a single multi-page PDF); without `pages` the
+     * top-level config describes the single page, as before.
      */
     public function render(SubmittalDefinition $definition, Model $model): string
     {
@@ -35,6 +39,27 @@ class TemplatePdfRenderer
 
         $model->loadMissing($definition->eagerLoads());
 
+        $pdf = new SubmittalFpdi('P', 'pt', 'A4');
+        $pdf->SetMargins(0, 0, 0);
+        $pdf->SetAutoPageBreak(false);
+        $pdf->setPrintHeader(false);
+        $pdf->setPrintFooter(false);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->setCellPaddings(1.5, 0, 1.5, 0);
+
+        foreach ($config['pages'] ?? [$config] as $pageConfig) {
+            $this->drawPage($pdf, $pageConfig, $model, $definition);
+        }
+
+        return $pdf->Output('', 'S');
+    }
+
+    /**
+     * Render one printed page: import its baked template and draw the
+     * page's fields, repeatable rows, marks, comments and signature images.
+     */
+    private function drawPage(Fpdi $pdf, array $config, Model $model, SubmittalDefinition $definition): void
+    {
         // Layout data is shared by all rendering helpers, so build it once.
         // The geometry itself stays in the per-type *-template.php config.
         $data = [
@@ -61,14 +86,6 @@ class TemplatePdfRenderer
         if (! empty($config['rows'])) {
             $data['rows'] = $this->buildRows($config, $model);
         }
-
-        $pdf = new SubmittalFpdi('P', 'pt', 'A4');
-        $pdf->SetMargins(0, 0, 0);
-        $pdf->SetAutoPageBreak(false);
-        $pdf->setPrintHeader(false);
-        $pdf->setPrintFooter(false);
-        $pdf->SetTextColor(0, 0, 0);
-        $pdf->setCellPaddings(1.5, 0, 1.5, 0);
 
         $pdf->AddPage();
 
@@ -122,8 +139,6 @@ class TemplatePdfRenderer
         foreach ($config['images'] ?? [] as $image) {
             $this->drawImage($pdf, $image, $model);
         }
-
-        return $pdf->Output('', 'S');
     }
 
     /**

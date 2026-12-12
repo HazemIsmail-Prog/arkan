@@ -68,10 +68,12 @@ final class SubmittalItemBuilder
 
         foreach ($this->schema->itemTotals($definition->type) as $key => $total) {
             $group = $total['group'] ?? null;
+            $groups = $total['groups'] ?? null;
             $fields = $total['fields'] ?? [];
 
             $templateData[$key] = (int) $items
                 ->when($group !== null, fn ($rows) => $rows->where($groupField, $group))
+                ->when(is_array($groups) && $groups !== [], fn ($rows) => $rows->whereIn($groupField, $groups))
                 ->sum(fn (array $item): int => (int) collect($fields)
                     ->sum(fn (string $field): int => (int) ($item[$field] ?? 0)));
         }

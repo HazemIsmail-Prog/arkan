@@ -4,6 +4,7 @@ use App\Models\Company;
 use App\Models\Permission;
 use App\Models\Submittal;
 use App\Models\User;
+use App\Support\SubmittalSchema;
 use Illuminate\Support\Facades\Storage;
 
 function createDrCompany(): Company
@@ -234,4 +235,89 @@ test('dr records are listed newest number first and without actionable flags', f
         ->and($response->json('data.0.can_action'))->toBeFalse()
         ->and($response->json('data.0.can_revise'))->toBeFalse()
         ->and($response->json('unactioned_count'))->toBe(0);
+});
+
+test('a dr can be created with data for all five sheets and one generated pdf', function () {
+    Storage::fake('s3');
+    Storage::fake('public');
+    $user = createDrUser(['entry_submittals']);
+    $user->forceFill(['signature_path' => 'signatures/test/signature.png'])->save();
+    Storage::disk('public')->put('signatures/test/signature.png', base64_decode('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='));
+
+    $items = drPayload()['items'];
+    $items[] = ['group' => 'machinery_left', 'description' => 'Excavator', 'size' => '20T', 'no_on_site' => 2, 'down_time' => '1 hr'];
+    $items[] = ['group' => 'machinery_left', 'description' => 'Loader', 'size' => '10T', 'no_on_site' => 1, 'down_time' => '-'];
+    $items[] = ['group' => 'machinery_right', 'description' => 'Crane', 'size' => '50T', 'no_on_site' => 1, 'down_time' => '-'];
+    $items[] = ['group' => 'sub_staff', 'profession' => 'Foreman', 'no' => 2];
+    $items[] = ['group' => 'sub_labour', 'profession' => 'Mason', 'no' => 3, 'description' => 'Zone C', 'description_no' => 1];
+    for ($i = 1; $i <= 17; $i++) {
+        $items[] = ['group' => 'sub_machinery_left', 'description' => 'Excavator '.$i, 'size' => '20T', 'no_on_site' => 1, 'down_time' => '-'];
+    }
+    $items[] = ['group' => 'sub_machinery_right', 'description' => 'Crane', 'size' => '50T', 'no_on_site' => 1, 'down_time' => '-'];
+    $items[] = ['group' => 'material', 'item_no' => 'IT-1', 'description' => 'Steel beams', 'location' => 'Site Store', 'qty' => 10, 'units' => 'pcs', 'origin_manufacturer' => 'Local Steel Co'];
+    $items[] = ['group' => 'work_in_progress', 'cpm_act_no' => 'A100', 'description' => 'Column concreting', 'location' => 'Level 2', 'starting_date' => '2026-04-01', 'todays_date' => '2026-04-14', 'cumulative_percentage' => 25, 'completion_date' => '2026-05-01'];
+
+    $response = $this->actingAs($user)
+        ->postJson('/dr', drPayload([
+            'sub_contractor' => 'ABC Subcontracting LLC',
+            'engineer_comments' => 'Work inspected and found satisfactory.',
+            'items' => $items,
+        ]))
+        ->assertCreated();
+
+    expect($response->json('sub_contractor'))->toBe('ABC Subcontracting LLC')
+        ->and($response->json('engineer_comments'))->toBe('Work inspected and found satisfactory.')
+        ->and($response->json('staff_total'))->toBe(3)
+        ->and($response->json('labour_total'))->toBe(12)
+        ->and($response->json('sub_staff_total'))->toBe(2)
+        ->and($response->json('sub_labour_total'))->toBe(4)
+        ->and($response->json('total_available_manpower'))->toBe(6)
+        ->and(count($response->json('items')))->toBe(28);
+
+    $attachment = drRecord()->attachments()->sole();
+
+    expect($attachment->path)->toBe('attachments/dr/DR-ARKAN-BP1-UP-2026-006.pdf')
+        ->and(Storage::disk('s3')->get($attachment->path))->toStartWith('%PDF');
+});
+
+test('dr groups from sheets 2 to 5 enforce their own row limits', function () {
+    Storage::fake('s3');
+    $user = createDrUser(['entry_submittals']);
+
+    $machinery = collect(range(1, 35))
+        ->map(fn (int $index): array => ['group' => 'machinery_left', 'description' => 'Excavator '.$index, 'size' => '20T', 'no_on_site' => 1, 'down_time' => '-'])
+        ->all();
+
+    $this->actingAs($user)
+        ->postJson('/dr', drPayload(['items' => $machinery]))
+        ->assertUnprocessable();
+
+    $subStaff = collect(range(1, 32))
+        ->map(fn (int $index): array => ['group' => 'sub_staff', 'profession' => 'Staff '.$index, 'no' => 1])
+        ->all();
+
+    $this->actingAs($user)
+        ->postJson('/dr', drPayload(['items' => $subStaff]))
+        ->assertUnprocessable();
+
+    $materials = collect(range(1, 10))
+        ->map(fn (int $index): array => ['group' => 'material', 'item_no' => 'IT-'.$index, 'description' => 'Steel beams', 'location' => 'Site Store', 'qty' => 1, 'units' => 'pcs', 'origin_manufacturer' => 'Local Steel Co'])
+        ->all();
+
+    $this->actingAs($user)
+        ->postJson('/dr', drPayload(['items' => $materials]))
+        ->assertUnprocessable();
+
+    expect(Submittal::query()->where('type', 'dr')->count())->toBe(0);
+});
+
+test('the dr pdf config declares one baked template per sheet', function () {
+    $pages = app(SubmittalSchema::class)->pdfConfig('dr')['pages'] ?? [];
+
+    expect(count($pages))->toBe(5);
+
+    foreach ($pages as $page) {
+        expect($page['template'])->toBeString()
+            ->and(file_exists($page['template']))->toBeTrue();
+    }
 });

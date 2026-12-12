@@ -80,6 +80,41 @@ document.addEventListener('alpine:init', () => {
         },
 
         emptyItem(group) {
+            if (group === 'work_in_progress') {
+                return {
+                    group,
+                    cpm_act_no: '',
+                    description: '',
+                    location: '',
+                    starting_date: '',
+                    todays_date: '',
+                    cumulative_percentage: '',
+                    completion_date: '',
+                };
+            }
+
+            if (group === 'material') {
+                return {
+                    group,
+                    item_no: '',
+                    description: '',
+                    location: '',
+                    qty: '',
+                    units: '',
+                    origin_manufacturer: '',
+                };
+            }
+
+            if (group.startsWith('sub_machinery_') || group.startsWith('machinery_')) {
+                return {
+                    group,
+                    description: '',
+                    size: '',
+                    no_on_site: '',
+                    down_time: '',
+                };
+            }
+
             return {
                 group,
                 profession: '',
@@ -99,6 +134,7 @@ document.addEventListener('alpine:init', () => {
                 engineer: 'Pace',
                 contract_no: '',
                 contractor: 'Unipiles Gen. Building Contracting',
+                sub_contractor: '',
                 shift: '',
                 day: '',
                 temperature: '',
@@ -106,9 +142,18 @@ document.addEventListener('alpine:init', () => {
                 wind: '',
                 humidity: '',
                 sea: '',
+                engineer_comments: '',
                 items: [
                     this.emptyItem('staff'),
                     this.emptyItem('labour'),
+                    this.emptyItem('machinery_left'),
+                    this.emptyItem('machinery_right'),
+                    this.emptyItem('sub_staff'),
+                    this.emptyItem('sub_labour'),
+                    this.emptyItem('sub_machinery_left'),
+                    this.emptyItem('sub_machinery_right'),
+                    this.emptyItem('material'),
+                    this.emptyItem('work_in_progress'),
                 ],
             };
         },
