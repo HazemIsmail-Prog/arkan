@@ -255,7 +255,9 @@ test('a dr can be created with data for all five sheets and one generated pdf', 
     }
     $items[] = ['group' => 'sub_machinery_right', 'description' => 'Crane', 'size' => '50T', 'no_on_site' => 1, 'down_time' => '-'];
     $items[] = ['group' => 'material', 'item_no' => 'IT-1', 'description' => 'Steel beams', 'location' => 'Site Store', 'qty' => 10, 'units' => 'pcs', 'origin_manufacturer' => 'Local Steel Co'];
-    $items[] = ['group' => 'work_in_progress', 'cpm_act_no' => 'A100', 'description' => 'Column concreting', 'location' => 'Level 2', 'starting_date' => '2026-04-01', 'todays_date' => '2026-04-14', 'cumulative_percentage' => 25, 'completion_date' => '2026-05-01'];
+    for ($i = 1; $i <= 20; $i++) {
+        $items[] = ['group' => 'work_in_progress', 'cpm_act_no' => 'A'.$i, 'description' => 'Column concreting', 'location' => 'Level 2', 'starting_date' => '2026-04-01', 'todays_date' => '2026-04-14', 'cumulative_percentage' => 25, 'completion_date' => '2026-05-01'];
+    }
 
     $response = $this->actingAs($user)
         ->postJson('/dr', drPayload([
@@ -272,7 +274,7 @@ test('a dr can be created with data for all five sheets and one generated pdf', 
         ->and($response->json('sub_staff_total'))->toBe(2)
         ->and($response->json('sub_labour_total'))->toBe(4)
         ->and($response->json('total_available_manpower'))->toBe(6)
-        ->and(count($response->json('items')))->toBe(28);
+        ->and(count($response->json('items')))->toBe(47);
 
     $attachment = drRecord()->attachments()->sole();
 
@@ -306,6 +308,14 @@ test('dr groups from sheets 2 to 5 enforce their own row limits', function () {
 
     $this->actingAs($user)
         ->postJson('/dr', drPayload(['items' => $materials]))
+        ->assertUnprocessable();
+
+    $wip = collect(range(1, 21))
+        ->map(fn (int $index): array => ['group' => 'work_in_progress', 'cpm_act_no' => 'A'.$index, 'description' => 'Column concreting', 'location' => 'Level 2', 'starting_date' => '2026-04-01', 'todays_date' => '2026-04-14', 'cumulative_percentage' => 10, 'completion_date' => '2026-05-01'])
+        ->all();
+
+    $this->actingAs($user)
+        ->postJson('/dr', drPayload(['items' => $wip]))
         ->assertUnprocessable();
 
     expect(Submittal::query()->where('type', 'dr')->count())->toBe(0);
