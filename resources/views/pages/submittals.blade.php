@@ -298,7 +298,7 @@
                                                                 <span class="font-medium text-emerald-700 dark:text-emerald-300" x-text="formatDateOnly(tr.actioned_at)"></span>
                                                                 <span class="text-zinc-500 dark:text-zinc-400" x-text="formatTimeOnly(tr.actioned_at)"></span>
                                                             </div>
-                                                            <span x-show="!tr.actioned_at" class="mt-2 inline-flex w-fit items-center rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-600 dark:bg-red-950/40 dark:text-red-300">{{ __('Pending') }}</span>
+                                                            <span class="mt-2 inline-flex w-fit items-center rounded-full px-2.5 py-1 text-xs font-medium" :class="window.submittalStatusClass('tr', tr)" x-text="window.submittalStatusLabel('tr', tr)"></span>
                                                         </div>
                                                     </td>
                                                     <td>
@@ -341,7 +341,7 @@
                                                                 <span class="font-medium text-emerald-700 dark:text-emerald-300" x-text="formatDateOnly(ir.actioned_at)"></span>
                                                                 <span class="text-zinc-500 dark:text-zinc-400" x-text="formatTimeOnly(ir.actioned_at)"></span>
                                                             </div>
-                                                            <span x-show="!ir.actioned_at" class="mt-2 inline-flex w-fit items-center rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-600 dark:bg-red-950/40 dark:text-red-300">{{ __('Pending') }}</span>
+                                                            <span class="mt-2 inline-flex w-fit items-center rounded-full px-2.5 py-1 text-xs font-medium" :class="window.submittalStatusClass('ir', ir)" x-text="window.submittalStatusLabel('ir', ir)"></span>
                                                         </div>
                                                     </td>
                                                     <td>
@@ -384,7 +384,7 @@
                                                                 <span class="font-medium text-emerald-700 dark:text-emerald-300" x-text="formatDateOnly(rfssa.actioned_at)"></span>
                                                                 <span class="text-zinc-500 dark:text-zinc-400" x-text="formatTimeOnly(rfssa.actioned_at)"></span>
                                                             </div>
-                                                            <span x-show="!rfssa.actioned_at" class="mt-2 inline-flex w-fit items-center rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-600 dark:bg-red-950/40 dark:text-red-300">{{ __('Pending') }}</span>
+                                                            <span class="mt-2 inline-flex w-fit items-center rounded-full px-2.5 py-1 text-xs font-medium" :class="window.submittalStatusClass('rfssa', rfssa)" x-text="window.submittalStatusLabel('rfssa', rfssa)"></span>
                                                         </div>
                                                     </td>
                                                     <td>
@@ -427,7 +427,7 @@
                                                                 <span class="font-medium text-emerald-700 dark:text-emerald-300" x-text="formatDateOnly(rfsa.actioned_at)"></span>
                                                                 <span class="text-zinc-500 dark:text-zinc-400" x-text="formatTimeOnly(rfsa.actioned_at)"></span>
                                                             </div>
-                                                            <span x-show="!rfsa.actioned_at" class="mt-2 inline-flex w-fit items-center rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-600 dark:bg-red-950/40 dark:text-red-300">{{ __('Pending') }}</span>
+                                                            <span class="mt-2 inline-flex w-fit items-center rounded-full px-2.5 py-1 text-xs font-medium" :class="window.submittalStatusClass('rfsa', rfsa)" x-text="window.submittalStatusLabel('rfsa', rfsa)"></span>
                                                         </div>
                                                     </td>
                                                     <td>
@@ -470,7 +470,7 @@
                                                                 <span class="font-medium text-emerald-700 dark:text-emerald-300" x-text="formatDateOnly(mir.actioned_at)"></span>
                                                                 <span class="text-zinc-500 dark:text-zinc-400" x-text="formatTimeOnly(mir.actioned_at)"></span>
                                                             </div>
-                                                            <span x-show="!mir.actioned_at" class="mt-2 inline-flex w-fit items-center rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-600 dark:bg-red-950/40 dark:text-red-300">{{ __('Pending') }}</span>
+                                                            <span class="mt-2 inline-flex w-fit items-center rounded-full px-2.5 py-1 text-xs font-medium" :class="window.submittalStatusClass('mir', mir)" x-text="window.submittalStatusLabel('mir', mir)"></span>
                                                         </div>
                                                     </td>
                                                     <td>

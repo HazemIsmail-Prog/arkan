@@ -47,6 +47,36 @@ window.formatSubmittalTimeOnly = (value) => {
     return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
+window.submittalStatus = (type, record) => {
+    const approval = record?.approval ? String(record.approval) : '';
+    const labels = window.submittalOptions?.[type]?.approval || {};
+
+    if (approval && labels[approval]) {
+        const tone = approval.includes('noted') || approval.includes('resubmit') || approval.includes('information')
+            ? 'amber'
+            : (approval.includes('not') ? 'red' : 'emerald');
+
+        return { label: labels[approval], tone };
+    }
+
+    if (approval) {
+        return { label: approval, tone: 'zinc' };
+    }
+
+    return record?.actioned_at
+        ? { label: 'Actioned', tone: 'emerald' }
+        : { label: 'Pending', tone: 'red' };
+};
+
+window.submittalStatusLabel = (type, record) => window.submittalStatus(type, record).label;
+
+window.submittalStatusClass = (type, record) => ({
+    emerald: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+    red: 'bg-red-50 text-red-700 dark:bg-red-900/40 dark:text-red-200',
+    amber: 'bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
+    zinc: 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300',
+}[window.submittalStatus(type, record).tone]);
+
 window.submittalSchemaFor = (type) => window.submittalSchemas?.[type] || {
     fields: [],
     items: { fields: [] },

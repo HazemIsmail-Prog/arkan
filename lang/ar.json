@@ -48,6 +48,8 @@
     "Select a company": "اختر شركة",
     "Description": "الوصف",
     "Status": "الحالة",
+    "Actioned": "تم الاعتماد",
+    "Pending": "قيد الانتظار",
     "Active": "نشط",
     "Inactive": "غير نشط",
     "Settings": "الإعدادات",

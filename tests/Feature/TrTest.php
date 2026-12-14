@@ -84,6 +84,7 @@ test('users with submittal permission can view the submittals page', function ()
         ->assertSee('Transmittal')
         ->assertSee('Created By')
         ->assertSee('Actioned By')
+        ->assertSee('submittalStatusLabel', false)
         ->assertSee('tr.display_number', false)
         ->assertSee('Un-action');
 });

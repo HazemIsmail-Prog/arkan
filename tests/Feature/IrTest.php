@@ -78,7 +78,8 @@ test('users with ir permission can view the submittals page', function () {
         ->assertOk()
         ->assertSee('Submittals')
         ->assertSee('IR')
-        ->assertSee('Inspection Request');
+        ->assertSee('Inspection Request')
+        ->assertSee('submittalStatusLabel', false);
 });
 
 test('the ir action form is gated by action permission', function () {

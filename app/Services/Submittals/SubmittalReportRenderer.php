@@ -3,6 +3,7 @@
 namespace App\Services\Submittals;
 
 use App\Support\SubmittalDefinition;
+use App\Support\SubmittalSchema;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -18,7 +19,10 @@ use TCPDF;
  */
 final class SubmittalReportRenderer
 {
-    public function __construct(private readonly SubmittalListing $listing) {}
+    public function __construct(
+        private readonly SubmittalListing $listing,
+        private readonly SubmittalSchema $schema,
+    ) {}
 
     /**
      * @return array{contents: string, filename: string}
@@ -105,13 +109,12 @@ final class SubmittalReportRenderer
             ['key' => 'number', 'label' => __('Number'), 'width' => '9%'],
             ['key' => 'revision', 'label' => __('Revision'), 'width' => '8%'],
             ['key' => 'date', 'label' => __('Date'), 'width' => '10%'],
-            ['key' => 'description', 'label' => __('Description'), 'width' => $actionable ? '25%' : '38%'],
-            ['key' => 'creator', 'label' => __('Created By'), 'width' => $actionable ? '18%' : '35%'],
+            ['key' => 'description', 'label' => __('Description'), 'width' => $actionable ? '32%' : '38%'],
+            ['key' => 'creator', 'label' => __('Created By'), 'width' => $actionable ? '20%' : '35%'],
         ];
 
         if ($actionable) {
-            $columns[] = ['key' => 'actioner', 'label' => __('Actioned By'), 'width' => '18%'];
-            $columns[] = ['key' => 'status', 'label' => __('Status'), 'width' => '12%'];
+            $columns[] = ['key' => 'actioner', 'label' => __('Actioned By'), 'width' => '21%'];
         }
 
         $filterText = collect($filters)
@@ -171,12 +174,59 @@ final class SubmittalReportRenderer
             'date' => e($this->date($record->date)),
             'description' => $this->text($record->description),
             'creator' => $this->person($record->creator, $record->created_at),
-            'actioner' => $this->person($record->actioner, $record->actioned_at),
-            'status' => $record->actioned_at
-                ? '<span style="color:#047857;font-weight:bold;">'.e(__('Actioned')).'</span>'
-                : '<span style="color:#b91c1c;font-weight:bold;">'.e(__('Pending')).'</span>',
+            'actioner' => $this->actionerCell($definition, $record),
             default => '',
         };
+    }
+
+    /**
+     * Actioned By cell: the actioner identity, with the approval status
+     * printed below it for actionable types.
+     */
+    private function actionerCell(SubmittalDefinition $definition, Model $record): string
+    {
+        $html = $this->person($record->actioner, $record->actioned_at);
+
+        return $definition->isActionable()
+            ? $html.'<br>'.$this->status($definition, $record)
+            : $html;
+    }
+
+    /**
+     * Approval/outcome label shown below the actioner: the schema approval
+     * option label when the record carries one, otherwise the plain
+     * actioned/pending state for types without an approval choice.
+     */
+    public function statusLabel(SubmittalDefinition $definition, Model $record): string
+    {
+        $field = $definition->approvalField;
+        $value = $field ? data_get($record, $field) : null;
+
+        if (is_string($value) && trim($value) !== '') {
+            $options = $this->schema->frontendSchema($definition->type)['options'][$field] ?? [];
+
+            return $options[$value] ?? $value;
+        }
+
+        return $record->actioned_at ? __('Actioned') : __('Pending');
+    }
+
+    private function status(SubmittalDefinition $definition, Model $record): string
+    {
+        $field = $definition->approvalField;
+        $value = $field ? data_get($record, $field) : null;
+
+        if (is_string($value) && trim($value) !== '') {
+            $color = str_contains($value, 'noted') || str_contains($value, 'resubmit') || str_contains($value, 'information')
+                ? '#b45309'
+                : (str_contains($value, 'not') ? '#b91c1c' : '#047857');
+
+            return '<span style="color:'.$color.';font-weight:bold;">'.e($this->statusLabel($definition, $record)).'</span>';
+        }
+
+        return $record->actioned_at
+            ? '<span style="color:#047857;font-weight:bold;">'.e(__('Actioned')).'</span>'
+            : '<span style="color:#b91c1c;font-weight:bold;">'.e(__('Pending')).'</span>';
     }
 
     private function person(?Model $user, mixed $timestamp): string

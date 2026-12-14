@@ -149,6 +149,28 @@ test('the report shows the active filters and sort in its summary', function () 
     ]);
 });
 
+test('the report status shows the approval label when available', function () {
+    $user = reportUser(['view_all_submittals']);
+    $definition = app(SubmittalSchema::class)->definition('ir');
+    $renderer = app(SubmittalReportRenderer::class);
+
+    $approved = reportSubmittal('ir', '001', '2026-04-14', creator: $user, actioner: $user, actionedAt: '2026-04-15 10:00:00');
+    $approved->forceFill(['template_data' => array_merge($approved->template_data, ['approval' => 'approved_as_noted'])])->save();
+
+    $notApproved = reportSubmittal('ir', '002', '2026-04-14', creator: $user, actioner: $user, actionedAt: '2026-04-15 10:00:00');
+    $notApproved->forceFill(['template_data' => array_merge($notApproved->template_data, ['approval' => 'not_approved'])])->save();
+
+    $pending = reportSubmittal('ir', '003', '2026-04-14', creator: $user);
+
+    $trActioned = reportSubmittal('tr', '004', '2026-04-14', creator: $user, actioner: $user, actionedAt: '2026-04-15 10:00:00');
+    $trDefinition = app(SubmittalSchema::class)->definition('tr');
+
+    expect($renderer->statusLabel($definition, $approved))->toBe('Approved, as Noted')
+        ->and($renderer->statusLabel($definition, $notApproved))->toBe('Not Approved')
+        ->and($renderer->statusLabel($definition, $pending))->toBe('Pending')
+        ->and($renderer->statusLabel($trDefinition, $trActioned))->toBe('Actioned');
+});
+
 test('the submittal page exposes the export button', function () {
     $this->actingAs(reportUser(['view_all_submittals']))
         ->get('/tr')
