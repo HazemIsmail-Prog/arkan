@@ -134,6 +134,7 @@ trait HasSubmittalBehaviour
     {
         return $this->definition()->isActionable()
             && $this->actioned_at
+            && $this->actioned_at->gt(now()->subHours(48))
             && $this->hasSubmittalPermission(SubmittalPermission::ACTION);
     }
 

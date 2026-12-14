@@ -158,6 +158,7 @@ class SubmittalController extends Controller
 
         $record = $this->resolver->findRecord($request, $definition);
         $this->access->requireActioned($record);
+        $this->access->requireUnactionWithinWindow($record);
 
         return response()->json($this->writer->unaction($record, $definition));
     }

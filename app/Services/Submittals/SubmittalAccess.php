@@ -43,4 +43,16 @@ final class SubmittalAccess
     {
         abort_unless($record->actioned_at, 422, 'Only actioned submittals can be un-actioned.');
     }
+
+    /**
+     * Un-actioning is only available within 48 hours of the action.
+     */
+    public function requireUnactionWithinWindow(Model $record): void
+    {
+        abort_if(
+            $record->actioned_at && $record->actioned_at->lte(now()->subHours(48)),
+            422,
+            'Actioned submittals can no longer be un-actioned.'
+        );
+    }
 }

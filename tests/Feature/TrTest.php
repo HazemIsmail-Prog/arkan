@@ -591,6 +591,37 @@ test('an un-actioned tr cannot be un-actioned again', function () {
     expect($tr->fresh()->actioned_at)->toBeNull();
 });
 
+test('a tr cannot be un-actioned more than 48 hours after being actioned', function () {
+    Storage::fake('s3');
+    $approver = createTrUser(['entry_submittals', 'action_submittals']);
+
+    $this->actingAs($approver)->postJson('/tr', trPayload())->assertCreated();
+    $tr = trRecord();
+
+    $this->actingAs($approver)
+        ->putJson("/tr/{$tr->id}/action", ['engineer_approval_comments' => 'Approved'])
+        ->assertOk();
+
+    // Within 48 hours of the action the record can still be un-actioned.
+    $this->travel(47)->hours();
+
+    $this->actingAs($approver)->getJson('/tr')->assertOk()
+        ->assertJsonPath('data.0.can_unaction', true);
+
+    // After 48 hours the flag (and therefore the button) disappears and
+    // the endpoint refuses.
+    $this->travel(2)->hours();
+
+    $this->actingAs($approver)->getJson('/tr')->assertOk()
+        ->assertJsonPath('data.0.can_unaction', false);
+
+    $this->actingAs($approver)
+        ->postJson("/tr/{$tr->id}/unaction")
+        ->assertStatus(422);
+
+    expect($tr->fresh()->actioned_at)->not->toBeNull();
+});
+
 test('an approver can set the action of each saved tr item', function () {
     Storage::fake('s3');
     $creator = createTrUser(['entry_submittals']);
