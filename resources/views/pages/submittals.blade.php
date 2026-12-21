@@ -1,13 +1,14 @@
 <x-layouts.app :title="__('Submittals')">
 
     @php
-        $entrySubmittals = auth()->user()->hasPermissionTo(\App\Support\SubmittalPermission::ENTRY);
         $actionSubmittals = auth()->user()->hasPermissionTo(\App\Support\SubmittalPermission::ACTION);
         $canViewSubmittals = collect(\App\Support\SubmittalPermission::viewScopes())
             ->contains(fn ($permission) => auth()->user()->hasPermissionTo($permission));
         $canViewSubmittalAttachments = collect(\App\Support\SubmittalPermission::attachmentViewScopes())
             ->contains(fn ($permission) => auth()->user()->hasPermissionTo($permission));
         $activeType = $activeType ?? 'tr';
+        $entryPermission = \App\Support\SubmittalPermission::entryFor($activeType);
+        $entrySubmittals = auth()->user()->hasPermissionTo($entryPermission);
         $activeSchema = $submittalSchemas[$activeType] ?? [];
         $activeLabel = __($activeSchema['label'] ?? strtoupper($activeType));
         $actionable = (bool) ($activeSchema['action_enabled'] ?? true);

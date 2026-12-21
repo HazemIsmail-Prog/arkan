@@ -26,7 +26,7 @@
         </flux:tooltip>
     </template>
 
-    @if(auth()->user()->hasPermissionTo(\App\Support\SubmittalPermission::ENTRY))
+    @if(auth()->user()->hasPermissionTo(\App\Support\SubmittalPermission::entryFor($record)))
         <template x-if="{{ $record }}.can_revise">
             <flux:tooltip :content="__('Create Revision')" position="top">
                 <button

@@ -17,6 +17,17 @@ final class SubmittalAccess
     }
 
     /**
+     * Data entry for a type requires its family's entry permission.
+     */
+    public function requireEntry(Request $request, string $type): void
+    {
+        abort_unless(
+            $request->user()->hasPermissionTo(SubmittalPermission::entryFor($type)),
+            403
+        );
+    }
+
+    /**
      * Any global submittal permission allows a record to be viewed.
      */
     public function requireView(Request $request): void

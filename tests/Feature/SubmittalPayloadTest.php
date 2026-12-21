@@ -64,7 +64,7 @@ function submittalPayloadTrRecord(User $user): Submittal
 }
 
 test('create payloads are flat and never stamped as actioned', function () {
-    $user = submittalPayloadUser([SubmittalPermission::ENTRY]);
+    $user = submittalPayloadUser([SubmittalPermission::CONTRACTOR_ENTRY]);
     $request = submittalPayloadRequest('/tr', 'POST', [
         'tr_number' => '001',
         'revision' => '00',
@@ -105,7 +105,7 @@ test('create payloads are flat and never stamped as actioned', function () {
 
 test('action payloads preserve entry data and stamp a real item action change', function () {
     $approver = submittalPayloadUser([
-        SubmittalPermission::ENTRY,
+        SubmittalPermission::CONTRACTOR_ENTRY,
         SubmittalPermission::ACTION,
     ]);
     $record = submittalPayloadTrRecord($approver);

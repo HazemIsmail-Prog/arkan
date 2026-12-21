@@ -91,7 +91,7 @@ test('users without submittal permission cannot view the dr list', function () {
 });
 
 test('users with submittal permission can view the dr page', function () {
-    $this->actingAs(createDrUser(['entry_submittals', 'action_submittals']))
+    $this->actingAs(createDrUser(['contractor_submittals_entry', 'action_submittals']))
         ->get('/dr')
         ->assertOk()
         ->assertSee('Submittals')
@@ -106,7 +106,7 @@ test('users with submittal permission can view the dr page', function () {
 
 test('a dr can be created with two item groups, totals and a generated pdf', function () {
     Storage::fake('s3');
-    $user = createDrUser(['entry_submittals']);
+    $user = createDrUser(['contractor_submittals_entry']);
 
     $response = $this->actingAs($user)
         ->postJson('/dr', drPayload())
@@ -134,7 +134,7 @@ test('a dr can be created with two item groups, totals and a generated pdf', fun
 
 test('the dr form omits the revision and the server defaults it to 00', function () {
     Storage::fake('s3');
-    $user = createDrUser(['entry_submittals']);
+    $user = createDrUser(['contractor_submittals_entry']);
 
     $payload = drPayload();
     unset($payload['revision']);
@@ -146,7 +146,7 @@ test('the dr form omits the revision and the server defaults it to 00', function
 
 test('updating a dr recalculates totals and replaces the generated pdf', function () {
     Storage::fake('s3');
-    $user = createDrUser(['entry_submittals']);
+    $user = createDrUser(['contractor_submittals_entry']);
 
     $this->actingAs($user)->postJson('/dr', drPayload())->assertCreated();
     $dr = drRecord();
@@ -176,7 +176,7 @@ test('updating a dr recalculates totals and replaces the generated pdf', functio
 
 test('a dr can be regenerated and deleted', function () {
     Storage::fake('s3');
-    $user = createDrUser(['entry_submittals', 'delete_submittals']);
+    $user = createDrUser(['contractor_submittals_entry', 'delete_submittals']);
 
     $this->actingAs($user)->postJson('/dr', drPayload())->assertCreated();
     $dr = drRecord();
@@ -193,7 +193,7 @@ test('a dr can be regenerated and deleted', function () {
 
 test('the dr action endpoint is unavailable', function () {
     Storage::fake('s3');
-    $user = createDrUser(['entry_submittals', 'action_submittals']);
+    $user = createDrUser(['contractor_submittals_entry', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/dr', drPayload())->assertCreated();
     $dr = drRecord();
@@ -205,7 +205,7 @@ test('the dr action endpoint is unavailable', function () {
 
 test('dr item groups enforce their own row limits', function () {
     Storage::fake('s3');
-    $user = createDrUser(['entry_submittals']);
+    $user = createDrUser(['contractor_submittals_entry']);
 
     $staff = collect(range(1, 27))
         ->map(fn (int $index): array => [
@@ -224,7 +224,7 @@ test('dr item groups enforce their own row limits', function () {
 
 test('dr records are listed newest number first and without actionable flags', function () {
     Storage::fake('s3');
-    $user = createDrUser(['entry_submittals', 'action_submittals']);
+    $user = createDrUser(['contractor_submittals_entry', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/dr', drPayload(['dr_number' => '002']))->assertCreated();
     $this->actingAs($user)->postJson('/dr', drPayload(['dr_number' => '010']))->assertCreated();
@@ -240,7 +240,7 @@ test('dr records are listed newest number first and without actionable flags', f
 test('a dr can be created with data for all five sheets and one generated pdf', function () {
     Storage::fake('s3');
     Storage::fake('public');
-    $user = createDrUser(['entry_submittals']);
+    $user = createDrUser(['contractor_submittals_entry']);
     $user->forceFill(['signature_path' => 'signatures/test/signature.png'])->save();
     Storage::disk('public')->put('signatures/test/signature.png', base64_decode('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='));
 
@@ -284,7 +284,7 @@ test('a dr can be created with data for all five sheets and one generated pdf', 
 
 test('dr groups from sheets 2 to 5 enforce their own row limits', function () {
     Storage::fake('s3');
-    $user = createDrUser(['entry_submittals']);
+    $user = createDrUser(['contractor_submittals_entry']);
 
     $machinery = collect(range(1, 35))
         ->map(fn (int $index): array => ['group' => 'machinery_left', 'description' => 'Excavator '.$index, 'size' => '20T', 'no_on_site' => 1, 'down_time' => '-'])

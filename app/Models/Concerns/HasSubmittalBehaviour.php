@@ -120,7 +120,7 @@ trait HasSubmittalBehaviour
     public function getCanUpdateAttribute()
     {
         return ! $this->actioned_at
-            && $this->hasSubmittalPermission(SubmittalPermission::ENTRY);
+            && $this->canEnter();
     }
 
     public function getCanActionAttribute()
@@ -150,7 +150,7 @@ trait HasSubmittalBehaviour
 
     public function getCanRegenerateAttribute(): bool
     {
-        return $this->hasSubmittalPermission(SubmittalPermission::ENTRY);
+        return $this->canEnter();
     }
 
     /**
@@ -185,18 +185,14 @@ trait HasSubmittalBehaviour
 
     public function getCanCreateAttachmentAttribute()
     {
-        return $this->hasAnySubmittalPermission([
-            SubmittalPermission::CREATE_ATTACHMENTS,
-            SubmittalPermission::ENTRY,
-        ]);
+        return $this->canEnter()
+            || $this->hasSubmittalPermission(SubmittalPermission::CREATE_ATTACHMENTS);
     }
 
     public function getCanUpdateAttachmentAttribute()
     {
-        return $this->hasAnySubmittalPermission([
-            SubmittalPermission::UPDATE_ATTACHMENTS,
-            SubmittalPermission::ENTRY,
-        ]);
+        return $this->canEnter()
+            || $this->hasSubmittalPermission(SubmittalPermission::UPDATE_ATTACHMENTS);
     }
 
     public function getCanDeleteAttachmentAttribute()
@@ -210,6 +206,14 @@ trait HasSubmittalBehaviour
     private function hasSubmittalPermission(string $name): bool
     {
         return auth()->check() && auth()->user()->hasPermissionTo($name);
+    }
+
+    /**
+     * Whether the current user may enter data for this record's family.
+     */
+    private function canEnter(): bool
+    {
+        return $this->hasSubmittalPermission(SubmittalPermission::entryFor($this->submittalKey()));
     }
 
     /**

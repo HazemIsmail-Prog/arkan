@@ -91,9 +91,9 @@ class SubmittalController extends Controller
 
     public function store(Request $request)
     {
-        $this->access->require($request, SubmittalPermission::ENTRY);
-
         $definition = $this->resolver->definition($this->resolver->typeFrom($request));
+
+        $this->access->requireEntry($request, $definition->type);
 
         return response()->json(
             $this->writer->create($definition, $this->payload->forCreate($request, $definition)),
@@ -104,7 +104,7 @@ class SubmittalController extends Controller
     public function update(Request $request)
     {
         $definition = $this->resolver->definition($this->resolver->typeFrom($request));
-        $this->access->require($request, SubmittalPermission::ENTRY);
+        $this->access->requireEntry($request, $definition->type);
 
         $record = $this->resolver->findRecord($request, $definition);
         $this->access->requireNotActioned($record, actionRoute: false);
@@ -139,7 +139,7 @@ class SubmittalController extends Controller
     public function regenerate(Request $request)
     {
         $definition = $this->resolver->definition($this->resolver->typeFrom($request));
-        $this->access->require($request, SubmittalPermission::ENTRY);
+        $this->access->requireEntry($request, $definition->type);
 
         $record = $this->resolver->findRecord($request, $definition);
 

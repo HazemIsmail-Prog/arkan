@@ -67,7 +67,7 @@ function descriptionTestTr(string $number = '006'): Submittal
 
 test('a submittal description is stored on the record, not in the template data', function () {
     Storage::fake('s3');
-    $user = descriptionTestUser(['entry_submittals']);
+    $user = descriptionTestUser(['contractor_submittals_entry']);
 
     $response = $this->actingAs($user)
         ->postJson('/tr', descriptionTestTrPayload())
@@ -84,7 +84,7 @@ test('a submittal description is stored on the record, not in the template data'
 
 test('the data-entry form updates the description without changing the template data', function () {
     Storage::fake('s3');
-    $user = descriptionTestUser(['entry_submittals']);
+    $user = descriptionTestUser(['contractor_submittals_entry']);
 
     $this->actingAs($user)->postJson('/tr', descriptionTestTrPayload())->assertCreated();
     $tr = descriptionTestTr();

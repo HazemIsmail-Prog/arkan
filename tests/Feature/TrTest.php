@@ -66,7 +66,7 @@ test('guests are redirected from the submittals page', function () {
 });
 
 test('submittals index redirects to the default submittal page', function () {
-    $user = createTrUser(['entry_submittals']);
+    $user = createTrUser(['contractor_submittals_entry']);
 
     $this->actingAs($user)->get('/submittals')->assertRedirect('/tr');
 });
@@ -76,7 +76,7 @@ test('users without submittal permission cannot view the submittals page', funct
 });
 
 test('users with submittal permission can view the submittals page', function () {
-    $this->actingAs(createTrUser(['entry_submittals']))
+    $this->actingAs(createTrUser(['contractor_submittals_entry']))
         ->get('/tr')
         ->assertOk()
         ->assertSee('Submittals')
@@ -90,13 +90,13 @@ test('users with submittal permission can view the submittals page', function ()
 });
 
 test('the tr action form is gated by action permission', function () {
-    $this->actingAs(createTrUser(['entry_submittals']))
+    $this->actingAs(createTrUser(['contractor_submittals_entry']))
         ->get('/tr')
         ->assertOk()
         ->assertDontSee('tr-action-modal')
         ->assertSee('window.canTakeSubmittalsAction = false', false);
 
-    $this->actingAs(createTrUser(['entry_submittals', 'action_submittals']))
+    $this->actingAs(createTrUser(['contractor_submittals_entry', 'action_submittals']))
         ->get('/tr')
         ->assertOk()
         ->assertSee('tr-action-modal')
@@ -105,7 +105,7 @@ test('the tr action form is gated by action permission', function () {
 
 test('granular submittal permissions control record and attachment flags', function () {
     Storage::fake('s3');
-    $creator = createTrUser(['entry_submittals']);
+    $creator = createTrUser(['contractor_submittals_entry']);
 
     $this->actingAs($creator)->postJson('/tr', trPayload())->assertCreated();
 
@@ -163,7 +163,7 @@ test('granular submittal permissions control record and attachment flags', funct
 
 test('only the latest tr revision can be revised', function () {
     Storage::fake('s3');
-    $user = createTrUser(['entry_submittals']);
+    $user = createTrUser(['contractor_submittals_entry']);
 
     $this->actingAs($user)->postJson('/tr', trPayload([
         'tr_number' => '001',
@@ -187,7 +187,7 @@ test('only the latest tr revision can be revised', function () {
 
 test('a superseded tr revision cannot be used as a revision source', function () {
     Storage::fake('s3');
-    $user = createTrUser(['entry_submittals']);
+    $user = createTrUser(['contractor_submittals_entry']);
 
     $this->actingAs($user)->postJson('/tr', trPayload([
         'tr_number' => '001',
@@ -212,7 +212,7 @@ test('a superseded tr revision cannot be used as a revision source', function ()
 
 test('the latest tr revision can create the next revision', function () {
     Storage::fake('s3');
-    $user = createTrUser(['entry_submittals']);
+    $user = createTrUser(['contractor_submittals_entry']);
 
     $this->actingAs($user)->postJson('/tr', trPayload([
         'tr_number' => '001',
@@ -240,7 +240,7 @@ test('new tr forms default to the next tr number and current date', function () 
         'template_data' => submittalTemplateValues('tr'),
     ]);
 
-    $this->actingAs(createTrUser(['entry_submittals']))
+    $this->actingAs(createTrUser(['contractor_submittals_entry']))
         ->get('/tr')
         ->assertOk()
         ->assertSee('window.submittalNextNumbers = {"tr":"002"}', false)
@@ -248,7 +248,7 @@ test('new tr forms default to the next tr number and current date', function () 
 });
 
 test('tr validation errors include the invalid fields', function () {
-    $user = createTrUser(['entry_submittals']);
+    $user = createTrUser(['contractor_submittals_entry']);
 
     $this->actingAs($user)
         ->postJson('/tr', trPayload([
@@ -263,7 +263,7 @@ test('the global submittal permissions are seeded', function () {
     $this->seed(PermissionSeeder::class);
 
     expect(Permission::where('name', 'view_all_submittals')->exists())->toBeTrue()
-        ->and(Permission::where('name', 'entry_submittals')->exists())->toBeTrue()
+        ->and(Permission::where('name', 'contractor_submittals_entry')->exists())->toBeTrue()
         ->and(Permission::where('name', 'action_submittals')->exists())->toBeTrue()
         ->and(Permission::where('name', 'delete_submittals')->exists())->toBeTrue()
         ->and(Permission::where('name', 'view_all_submittals_attachments')->exists())->toBeTrue()
@@ -276,7 +276,7 @@ test('a tr can be created with items and a generated pdf attachment', function (
     Storage::fake('s3');
     Storage::fake('public');
 
-    $user = createTrUser(['entry_submittals']);
+    $user = createTrUser(['contractor_submittals_entry']);
     $user->forceFill(['signature_path' => 'signatures/test/signature.png'])->save();
     Storage::disk('public')->put('signatures/test/signature.png', base64_decode('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='));
 
@@ -308,7 +308,7 @@ test('a tr can be created with items and a generated pdf attachment', function (
 
 test('a tr with a plain number generates a pdf named with the full numbering', function () {
     Storage::fake('s3');
-    $user = createTrUser(['entry_submittals']);
+    $user = createTrUser(['contractor_submittals_entry']);
     $number = '007';
 
     $this->actingAs($user)
@@ -340,7 +340,7 @@ test('a tr with a plain number generates a pdf named with the full numbering', f
 
 test('updating a tr regenerates the pdf without creating duplicate generated attachments', function () {
     Storage::fake('s3');
-    $user = createTrUser(['entry_submittals']);
+    $user = createTrUser(['contractor_submittals_entry']);
 
     $this->actingAs($user)->postJson('/tr', trPayload())->assertCreated();
     $tr = trRecord();
@@ -378,7 +378,7 @@ test('updating a tr regenerates the pdf without creating duplicate generated att
 
 test('a tr cannot have more than seven item rows', function () {
     Storage::fake('s3');
-    $user = createTrUser(['entry_submittals']);
+    $user = createTrUser(['contractor_submittals_entry']);
     $items = array_fill(0, 8, [
         'qty' => '1',
         'description' => 'Item',
@@ -392,7 +392,7 @@ test('a tr cannot have more than seven item rows', function () {
 
 test('deleting a tr removes its attachments from storage', function () {
     Storage::fake('s3');
-    $user = createTrUser(['entry_submittals', 'delete_submittals']);
+    $user = createTrUser(['contractor_submittals_entry', 'delete_submittals']);
 
     $this->actingAs($user)->postJson('/tr', trPayload())->assertCreated();
     $tr = trRecord();
@@ -406,8 +406,8 @@ test('deleting a tr removes its attachments from storage', function () {
 
 test('the tr index shows who created and who actioned the record', function () {
     Storage::fake('s3');
-    $creator = createTrUser(['entry_submittals']);
-    $approver = createTrUser(['entry_submittals', 'action_submittals']);
+    $creator = createTrUser(['contractor_submittals_entry']);
+    $approver = createTrUser(['contractor_submittals_entry', 'action_submittals']);
 
     $this->actingAs($creator)->postJson('/tr', trPayload())->assertCreated();
     $tr = trRecord();
@@ -437,7 +437,7 @@ test('the tr index shows who created and who actioned the record', function () {
 
 test('a user without approve_tr cannot action a tr', function () {
     Storage::fake('s3');
-    $user = createTrUser(['entry_submittals']);
+    $user = createTrUser(['contractor_submittals_entry']);
 
     $this->actingAs($user)->postJson('/tr', trPayload())->assertCreated();
     $tr = trRecord();
@@ -454,7 +454,7 @@ test('a user without approve_tr cannot action a tr', function () {
 
 test('the tr action endpoint actions a record without the data-entry fields', function () {
     Storage::fake('s3');
-    $user = createTrUser(['entry_submittals', 'action_submittals']);
+    $user = createTrUser(['contractor_submittals_entry', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/tr', trPayload([
         'engineer_approval_comments' => '',
@@ -479,7 +479,7 @@ test('the tr action endpoint actions a record without the data-entry fields', fu
 
 test('a data-entry update by an approver does not take action', function () {
     Storage::fake('s3');
-    $user = createTrUser(['entry_submittals', 'action_submittals']);
+    $user = createTrUser(['contractor_submittals_entry', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/tr', trPayload([
         'engineer_approval_comments' => '',
@@ -498,7 +498,7 @@ test('a data-entry update by an approver does not take action', function () {
 
 test('a user without approve_tr cannot use the tr action endpoint', function () {
     Storage::fake('s3');
-    $user = createTrUser(['entry_submittals']);
+    $user = createTrUser(['contractor_submittals_entry']);
 
     $this->actingAs($user)->postJson('/tr', trPayload())->assertCreated();
     $tr = trRecord();
@@ -513,8 +513,8 @@ test('a user without approve_tr cannot use the tr action endpoint', function () 
 
 test('an approver can un-action an actioned tr and clear its action values', function () {
     Storage::fake('s3');
-    $creator = createTrUser(['entry_submittals']);
-    $approver = createTrUser(['entry_submittals', 'action_submittals']);
+    $creator = createTrUser(['contractor_submittals_entry']);
+    $approver = createTrUser(['contractor_submittals_entry', 'action_submittals']);
 
     $this->actingAs($creator)->postJson('/tr', trPayload([
         'engineer_approval_comments' => '',
@@ -556,9 +556,9 @@ test('an approver can un-action an actioned tr and clear its action values', fun
 
 test('a user without action permission cannot un-action a tr', function () {
     Storage::fake('s3');
-    $creator = createTrUser(['entry_submittals']);
-    $approver = createTrUser(['entry_submittals', 'action_submittals']);
-    $viewer = createTrUser(['entry_submittals']);
+    $creator = createTrUser(['contractor_submittals_entry']);
+    $approver = createTrUser(['contractor_submittals_entry', 'action_submittals']);
+    $viewer = createTrUser(['contractor_submittals_entry']);
 
     $this->actingAs($creator)->postJson('/tr', trPayload())->assertCreated();
     $tr = trRecord();
@@ -579,7 +579,7 @@ test('a user without action permission cannot un-action a tr', function () {
 
 test('an un-actioned tr cannot be un-actioned again', function () {
     Storage::fake('s3');
-    $user = createTrUser(['entry_submittals', 'action_submittals']);
+    $user = createTrUser(['contractor_submittals_entry', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/tr', trPayload())->assertCreated();
     $tr = trRecord();
@@ -593,7 +593,7 @@ test('an un-actioned tr cannot be un-actioned again', function () {
 
 test('a tr cannot be un-actioned more than 48 hours after being actioned', function () {
     Storage::fake('s3');
-    $approver = createTrUser(['entry_submittals', 'action_submittals']);
+    $approver = createTrUser(['contractor_submittals_entry', 'action_submittals']);
 
     $this->actingAs($approver)->postJson('/tr', trPayload())->assertCreated();
     $tr = trRecord();
@@ -624,8 +624,8 @@ test('a tr cannot be un-actioned more than 48 hours after being actioned', funct
 
 test('an approver can set the action of each saved tr item', function () {
     Storage::fake('s3');
-    $creator = createTrUser(['entry_submittals']);
-    $approver = createTrUser(['entry_submittals', 'action_submittals']);
+    $creator = createTrUser(['contractor_submittals_entry']);
+    $approver = createTrUser(['contractor_submittals_entry', 'action_submittals']);
 
     $items = [
         ['qty' => '2', 'reference' => 'DWG-01', 'item_seq' => '1', 'description' => 'First', 'type' => 'SD', 'submitted_for' => '1'],
@@ -657,8 +657,8 @@ test('an approver can set the action of each saved tr item', function () {
 
 test('an actioned tr cannot be edited through the data-entry endpoint', function () {
     Storage::fake('s3');
-    $creator = createTrUser(['entry_submittals']);
-    $approver = createTrUser(['entry_submittals', 'action_submittals']);
+    $creator = createTrUser(['contractor_submittals_entry']);
+    $approver = createTrUser(['contractor_submittals_entry', 'action_submittals']);
 
     $this->actingAs($creator)->postJson('/tr', trPayload())->assertCreated();
     $tr = trRecord();
@@ -700,7 +700,7 @@ test('an actioned tr cannot be edited through the data-entry endpoint', function
 
 test('the tr action endpoint rejects items from another tr', function () {
     Storage::fake('s3');
-    $user = createTrUser(['entry_submittals', 'action_submittals']);
+    $user = createTrUser(['contractor_submittals_entry', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/tr', trPayload(['tr_number' => '001']))->assertCreated();
     $this->actingAs($user)->postJson('/tr', trPayload(['tr_number' => '002']))->assertCreated();

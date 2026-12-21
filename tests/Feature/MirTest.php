@@ -80,7 +80,7 @@ test('users without mir permission cannot view the mir json list', function () {
 });
 
 test('users with mir permission can view the submittals page', function () {
-    $this->actingAs(createMirUser(['entry_submittals']))
+    $this->actingAs(createMirUser(['contractor_submittals_entry']))
         ->get('/mir')
         ->assertOk()
         ->assertSee('Submittals')
@@ -89,13 +89,13 @@ test('users with mir permission can view the submittals page', function () {
 });
 
 test('the mir action form is gated by action permission', function () {
-    $this->actingAs(createMirUser(['entry_submittals']))
+    $this->actingAs(createMirUser(['contractor_submittals_entry']))
         ->get('/mir')
         ->assertOk()
         ->assertDontSee('mir-action-modal')
         ->assertSee('window.canTakeSubmittalsAction = false', false);
 
-    $this->actingAs(createMirUser(['entry_submittals', 'action_submittals']))
+    $this->actingAs(createMirUser(['contractor_submittals_entry', 'action_submittals']))
         ->get('/mir')
         ->assertOk()
         ->assertSee('mir-action-modal')
@@ -111,14 +111,14 @@ test('new mir forms default to the next mir number', function () {
         'template_data' => submittalTemplateValues('mir'),
     ]);
 
-    $this->actingAs(createMirUser(['entry_submittals']))
+    $this->actingAs(createMirUser(['contractor_submittals_entry']))
         ->get('/mir')
         ->assertOk()
         ->assertSee('window.submittalNextNumbers = {"mir":"002"}', false);
 });
 
 test('mir validation errors include the invalid fields', function () {
-    $user = createMirUser(['entry_submittals']);
+    $user = createMirUser(['contractor_submittals_entry']);
 
     $this->actingAs($user)
         ->postJson('/mir', mirPayload([
@@ -133,7 +133,7 @@ test('the global submittal permissions are seeded', function () {
     $this->seed(PermissionSeeder::class);
 
     expect(Permission::where('name', 'view_all_submittals')->exists())->toBeTrue()
-        ->and(Permission::where('name', 'entry_submittals')->exists())->toBeTrue()
+        ->and(Permission::where('name', 'contractor_submittals_entry')->exists())->toBeTrue()
         ->and(Permission::where('name', 'action_submittals')->exists())->toBeTrue()
         ->and(Permission::where('name', 'delete_submittals')->exists())->toBeTrue()
         ->and(Permission::where('name', 'view_all_submittals_attachments')->exists())->toBeTrue()
@@ -144,7 +144,7 @@ test('the global submittal permissions are seeded', function () {
 
 test('a mir can be created with a generated pdf attachment', function () {
     Storage::fake('s3');
-    $user = createMirUser(['entry_submittals']);
+    $user = createMirUser(['contractor_submittals_entry']);
 
     $response = $this->actingAs($user)->postJson('/mir', mirPayload())->assertCreated();
 
@@ -161,7 +161,7 @@ test('a mir can be created with a generated pdf attachment', function () {
 
 test('updating a mir regenerates the pdf without creating duplicate generated attachments', function () {
     Storage::fake('s3');
-    $user = createMirUser(['entry_submittals']);
+    $user = createMirUser(['contractor_submittals_entry']);
 
     $this->actingAs($user)->postJson('/mir', mirPayload())->assertCreated();
     $mir = mirRecord();
@@ -187,7 +187,7 @@ test('updating a mir regenerates the pdf without creating duplicate generated at
 
 test('deleting a mir removes its attachments from storage', function () {
     Storage::fake('s3');
-    $user = createMirUser(['entry_submittals', 'delete_submittals']);
+    $user = createMirUser(['contractor_submittals_entry', 'delete_submittals']);
 
     $this->actingAs($user)->postJson('/mir', mirPayload())->assertCreated();
     $mir = mirRecord();
@@ -201,7 +201,7 @@ test('deleting a mir removes its attachments from storage', function () {
 
 test('the mir action endpoint validates only the action fields', function () {
     Storage::fake('s3');
-    $user = createMirUser(['entry_submittals', 'action_submittals']);
+    $user = createMirUser(['contractor_submittals_entry', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/mir', mirPayload([
         'engineer_approval_comments' => '',
@@ -221,7 +221,7 @@ test('the mir action endpoint validates only the action fields', function () {
 
 test('an actioned mir cannot be edited through the data-entry endpoint', function () {
     Storage::fake('s3');
-    $user = createMirUser(['entry_submittals', 'action_submittals']);
+    $user = createMirUser(['contractor_submittals_entry', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/mir', mirPayload([
         'engineer_approval_comments' => '',

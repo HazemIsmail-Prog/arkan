@@ -81,7 +81,7 @@ test('users without submittal permission cannot view the svn list', function () 
 });
 
 test('users with submittal permission can view the svn page', function () {
-    $this->actingAs(createSvnUser(['entry_submittals', 'action_submittals']))
+    $this->actingAs(createSvnUser(['consultant_submittals_entry', 'action_submittals']))
         ->get('/svn')
         ->assertOk()
         ->assertSee('Submittals')
@@ -94,7 +94,7 @@ test('users with submittal permission can view the svn page', function () {
 
 test('an svn can be created with item rows and a generated pdf', function () {
     Storage::fake('s3');
-    $user = createSvnUser(['entry_submittals']);
+    $user = createSvnUser(['consultant_submittals_entry']);
 
     $response = $this->actingAs($user)
         ->postJson('/svn', svnPayload())
@@ -126,7 +126,7 @@ test('an svn can be created with item rows and a generated pdf', function () {
 
 test('the svn form omits the revision and the server defaults it to 00', function () {
     Storage::fake('s3');
-    $user = createSvnUser(['entry_submittals']);
+    $user = createSvnUser(['consultant_submittals_entry']);
 
     $payload = svnPayload();
     unset($payload['revision']);
@@ -138,7 +138,7 @@ test('the svn form omits the revision and the server defaults it to 00', functio
 
 test('updating an svn replaces the item rows and the generated pdf', function () {
     Storage::fake('s3');
-    $user = createSvnUser(['entry_submittals']);
+    $user = createSvnUser(['consultant_submittals_entry']);
 
     $this->actingAs($user)->postJson('/svn', svnPayload())->assertCreated();
     $svn = svnRecord();
@@ -173,7 +173,7 @@ test('updating an svn replaces the item rows and the generated pdf', function ()
 
 test('an svn can be regenerated and deleted', function () {
     Storage::fake('s3');
-    $user = createSvnUser(['entry_submittals', 'delete_submittals']);
+    $user = createSvnUser(['consultant_submittals_entry', 'delete_submittals']);
 
     $this->actingAs($user)->postJson('/svn', svnPayload())->assertCreated();
     $svn = svnRecord();
@@ -190,7 +190,7 @@ test('an svn can be regenerated and deleted', function () {
 
 test('the svn action endpoint is unavailable', function () {
     Storage::fake('s3');
-    $user = createSvnUser(['entry_submittals', 'action_submittals']);
+    $user = createSvnUser(['consultant_submittals_entry', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/svn', svnPayload())->assertCreated();
     $svn = svnRecord();
@@ -202,7 +202,7 @@ test('the svn action endpoint is unavailable', function () {
 
 test('svn item rows are limited to the seven form rows', function () {
     Storage::fake('s3');
-    $user = createSvnUser(['entry_submittals']);
+    $user = createSvnUser(['consultant_submittals_entry']);
 
     $items = collect(range(1, 8))
         ->map(fn (int $index): array => [
@@ -220,7 +220,7 @@ test('svn item rows are limited to the seven form rows', function () {
 
 test('svn records are listed newest number first and without actionable flags', function () {
     Storage::fake('s3');
-    $user = createSvnUser(['entry_submittals', 'action_submittals']);
+    $user = createSvnUser(['consultant_submittals_entry', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/svn', svnPayload(['svn_number' => '002']))->assertCreated();
     $this->actingAs($user)->postJson('/svn', svnPayload(['svn_number' => '010']))->assertCreated();

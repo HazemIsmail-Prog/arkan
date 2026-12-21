@@ -91,7 +91,7 @@ class PermissionSeeder extends Seeder
         foreach ($models as $model) {
             foreach ($actions as $action => $translations) {
                 $permissions[] = [
-                    'name' => strtolower($action) . '_' . strtolower($model),
+                    'name' => strtolower($action).'_'.strtolower($model),
                     'description_en' => str_replace(':model', $modelNames[$model]['en'], $translations['en']),
                     'description_ar' => str_replace(':model', $modelNames[$model]['ar'], $translations['ar']),
                     'created_at' => now(),
@@ -108,6 +108,7 @@ class PermissionSeeder extends Seeder
 
         $this->seedSubmittalPermissions();
         $this->migrateLegacySubmittalPermissions();
+        $this->migrateLegacyEntryPermission();
     }
 
     private function seedSubmittalPermissions(): void
@@ -117,9 +118,13 @@ class PermissionSeeder extends Seeder
                 'en' => 'View All Submittals',
                 'ar' => 'عرض جميع الطلبات',
             ],
-            SubmittalPermission::ENTRY => [
-                'en' => 'Submittals Entry',
-                'ar' => 'إدخال الطلبات',
+            SubmittalPermission::CONTRACTOR_ENTRY => [
+                'en' => 'Contractor Submittals Entry',
+                'ar' => 'إدخال طلبات المقاول',
+            ],
+            SubmittalPermission::CONSULTANT_ENTRY => [
+                'en' => 'Consultant Submittals Entry',
+                'ar' => 'إدخال طلبات الاستشاري',
             ],
             SubmittalPermission::ACTION => [
                 'en' => 'Take Submittals Action',
@@ -254,5 +259,75 @@ class PermissionSeeder extends Seeder
         }
 
         Permission::whereIn('id', $legacyIds)->delete();
+    }
+
+    /**
+     * Migrate grants of the retired combined entry permission
+     * (`entry_submittals`) to both family entry permissions, then delete
+     * the legacy permission and its remaining grants, so the split leaves
+     * only contractor/consultant entry permissions behind.
+     */
+    private function migrateLegacyEntryPermission(): void
+    {
+        $legacyId = Permission::where('name', 'entry_submittals')->value('id');
+
+        if (! $legacyId) {
+            return;
+        }
+
+        $targets = Permission::whereIn('name', [
+            SubmittalPermission::CONTRACTOR_ENTRY,
+            SubmittalPermission::CONSULTANT_ENTRY,
+        ])->pluck('id', 'name');
+
+        if ($targets->isEmpty()) {
+            return;
+        }
+
+        foreach ([
+            ['table' => 'permission_user', 'owner' => 'user_id'],
+            ['table' => 'permission_role', 'owner' => 'role_id'],
+        ] as $pivot) {
+            $ownerIds = DB::table($pivot['table'])
+                ->where('permission_id', $legacyId)
+                ->pluck($pivot['owner'])
+                ->unique()
+                ->values()
+                ->all();
+
+            if (! $ownerIds) {
+                continue;
+            }
+
+            foreach ($targets as $targetId) {
+                $existing = DB::table($pivot['table'])
+                    ->where('permission_id', $targetId)
+                    ->pluck($pivot['owner'])
+                    ->all();
+
+                foreach (array_diff($ownerIds, $existing) as $ownerId) {
+                    DB::table($pivot['table'])->insert([
+                        'permission_id' => $targetId,
+                        $pivot['owner'] => $ownerId,
+                    ]);
+                }
+            }
+        }
+
+        $affectedUserIds = DB::table('permission_user')
+            ->where('permission_id', $legacyId)
+            ->pluck('user_id')
+            ->unique()
+            ->all();
+
+        foreach (['permission_user', 'permission_role'] as $table) {
+            DB::table($table)->where('permission_id', $legacyId)->delete();
+        }
+
+        Permission::whereKey($legacyId)->delete();
+
+        foreach ($affectedUserIds as $userId) {
+            Cache::forget("user_permissions_{$userId}");
+        }
     }
 }

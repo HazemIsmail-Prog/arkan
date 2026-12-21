@@ -4,12 +4,24 @@ namespace App\Support;
 
 /**
  * Global permissions shared by every submittal type.
+ *
+ * Data entry is split by family: contractor-issued types (TR, IR, RFSSA,
+ * RFSA, MIR, DR) and consultant-issued types (NCR, SVN) each have their
+ * own entry permission.
  */
 final class SubmittalPermission
 {
     public const VIEW = 'view_all_submittals';
 
-    public const ENTRY = 'entry_submittals';
+    public const CONTRACTOR_ENTRY = 'contractor_submittals_entry';
+
+    public const CONSULTANT_ENTRY = 'consultant_submittals_entry';
+
+    /** @var array<int, string> */
+    public const CONTRACTOR_TYPES = ['tr', 'ir', 'rfssa', 'rfsa', 'mir', 'dr'];
+
+    /** @var array<int, string> */
+    public const CONSULTANT_TYPES = ['ncr', 'svn'];
 
     public const ACTION = 'action_submittals';
 
@@ -30,7 +42,8 @@ final class SubmittalPermission
     {
         return [
             self::VIEW,
-            self::ENTRY,
+            self::CONTRACTOR_ENTRY,
+            self::CONSULTANT_ENTRY,
             self::ACTION,
             self::DELETE,
             self::VIEW_ATTACHMENTS,
@@ -62,8 +75,20 @@ final class SubmittalPermission
             self::CREATE_ATTACHMENTS,
             self::UPDATE_ATTACHMENTS,
             self::DELETE_ATTACHMENTS,
-            self::ENTRY,
+            self::CONTRACTOR_ENTRY,
+            self::CONSULTANT_ENTRY,
         ];
+    }
+
+    /**
+     * Data-entry permission for a submittal type: contractor-issued types
+     * use CONTRACTOR_ENTRY, consultant-issued types CONSULTANT_ENTRY.
+     */
+    public static function entryFor(string $type): string
+    {
+        return in_array($type, self::CONSULTANT_TYPES, true)
+            ? self::CONSULTANT_ENTRY
+            : self::CONTRACTOR_ENTRY;
     }
 
     /**
@@ -76,21 +101,23 @@ final class SubmittalPermission
         $map = [];
 
         foreach (config('submittals', []) as $key => $definition) {
-            $map['view_all_' . $key] = [self::VIEW, self::ENTRY];
-            $map['create_' . $key] = [self::ENTRY];
-            $map['update_' . $key] = [self::ENTRY];
-            $map['approve_' . $key] = [self::ACTION];
-            $map['delete_' . $key] = [self::DELETE];
+            $entry = self::entryFor($key);
+
+            $map['view_all_'.$key] = [self::VIEW, $entry];
+            $map['create_'.$key] = [$entry];
+            $map['update_'.$key] = [$entry];
+            $map['approve_'.$key] = [self::ACTION];
+            $map['delete_'.$key] = [self::DELETE];
 
             $attachmentTargets = [
-                'view_all' => [self::VIEW_ATTACHMENTS, self::ENTRY],
-                'create' => [self::CREATE_ATTACHMENTS, self::ENTRY],
-                'update' => [self::UPDATE_ATTACHMENTS, self::ENTRY],
+                'view_all' => [self::VIEW_ATTACHMENTS, $entry],
+                'create' => [self::CREATE_ATTACHMENTS, $entry],
+                'update' => [self::UPDATE_ATTACHMENTS, $entry],
                 'delete' => [self::DELETE_ATTACHMENTS, self::DELETE],
             ];
 
             foreach ($attachmentTargets as $action => $targets) {
-                $map[$action . '_' . $key . '_attachments'] = $targets;
+                $map[$action.'_'.$key.'_attachments'] = $targets;
             }
         }
 

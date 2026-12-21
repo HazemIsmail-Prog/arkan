@@ -73,7 +73,7 @@ test('users without ir permission cannot view the ir json list', function () {
 });
 
 test('users with ir permission can view the submittals page', function () {
-    $this->actingAs(createIrUser(['entry_submittals']))
+    $this->actingAs(createIrUser(['contractor_submittals_entry']))
         ->get('/ir')
         ->assertOk()
         ->assertSee('Submittals')
@@ -83,13 +83,13 @@ test('users with ir permission can view the submittals page', function () {
 });
 
 test('the ir action form is gated by action permission', function () {
-    $this->actingAs(createIrUser(['entry_submittals']))
+    $this->actingAs(createIrUser(['contractor_submittals_entry']))
         ->get('/ir')
         ->assertOk()
         ->assertDontSee('ir-action-modal')
         ->assertSee('window.canTakeSubmittalsAction = false', false);
 
-    $this->actingAs(createIrUser(['entry_submittals', 'action_submittals']))
+    $this->actingAs(createIrUser(['contractor_submittals_entry', 'action_submittals']))
         ->get('/ir')
         ->assertOk()
         ->assertSee('ir-action-modal')
@@ -97,7 +97,7 @@ test('the ir action form is gated by action permission', function () {
 });
 
 test('the ir approval selector is shown to approvers', function () {
-    $this->actingAs(createIrUser(['entry_submittals', 'action_submittals']))
+    $this->actingAs(createIrUser(['contractor_submittals_entry', 'action_submittals']))
         ->get('/ir')
         ->assertOk()
         ->assertSee('Select approval');
@@ -112,14 +112,14 @@ test('new ir forms default to the next ir number', function () {
         'template_data' => submittalTemplateValues('ir'),
     ]);
 
-    $this->actingAs(createIrUser(['entry_submittals']))
+    $this->actingAs(createIrUser(['contractor_submittals_entry']))
         ->get('/ir')
         ->assertOk()
         ->assertSee('window.submittalNextNumbers = {"ir":"002"}', false);
 });
 
 test('ir validation errors include the invalid fields', function () {
-    $user = createIrUser(['entry_submittals']);
+    $user = createIrUser(['contractor_submittals_entry']);
 
     $this->actingAs($user)
         ->postJson('/ir', irPayload([
@@ -134,7 +134,7 @@ test('the global submittal permissions are seeded', function () {
     $this->seed(PermissionSeeder::class);
 
     expect(Permission::where('name', 'view_all_submittals')->exists())->toBeTrue()
-        ->and(Permission::where('name', 'entry_submittals')->exists())->toBeTrue()
+        ->and(Permission::where('name', 'contractor_submittals_entry')->exists())->toBeTrue()
         ->and(Permission::where('name', 'action_submittals')->exists())->toBeTrue()
         ->and(Permission::where('name', 'delete_submittals')->exists())->toBeTrue()
         ->and(Permission::where('name', 'view_all_submittals_attachments')->exists())->toBeTrue()
@@ -145,7 +145,7 @@ test('the global submittal permissions are seeded', function () {
 
 test('an approver can set the ir approval', function () {
     Storage::fake('s3');
-    $user = createIrUser(['entry_submittals', 'action_submittals']);
+    $user = createIrUser(['contractor_submittals_entry', 'action_submittals']);
 
     $response = $this->actingAs($user)
         ->postJson('/ir', irPayload(['approval' => 'approved_as_noted']))
@@ -157,7 +157,7 @@ test('an approver can set the ir approval', function () {
 
 test('a user without approve_ir cannot set the ir approval', function () {
     Storage::fake('s3');
-    $user = createIrUser(['entry_submittals']);
+    $user = createIrUser(['contractor_submittals_entry']);
 
     $response = $this->actingAs($user)
         ->postJson('/ir', irPayload(['approval' => 'approved']))
@@ -169,7 +169,7 @@ test('a user without approve_ir cannot set the ir approval', function () {
 
 test('an ir can be created with a generated pdf attachment', function () {
     Storage::fake('s3');
-    $user = createIrUser(['entry_submittals']);
+    $user = createIrUser(['contractor_submittals_entry']);
 
     $response = $this->actingAs($user)->postJson('/ir', irPayload())->assertCreated();
 
@@ -186,7 +186,7 @@ test('an ir can be created with a generated pdf attachment', function () {
 
 test('updating an ir regenerates the pdf without creating duplicate generated attachments', function () {
     Storage::fake('s3');
-    $user = createIrUser(['entry_submittals']);
+    $user = createIrUser(['contractor_submittals_entry']);
 
     $this->actingAs($user)->postJson('/ir', irPayload())->assertCreated();
     $ir = irRecord();
@@ -212,7 +212,7 @@ test('updating an ir regenerates the pdf without creating duplicate generated at
 
 test('deleting an ir removes its attachments from storage', function () {
     Storage::fake('s3');
-    $user = createIrUser(['entry_submittals', 'delete_submittals']);
+    $user = createIrUser(['contractor_submittals_entry', 'delete_submittals']);
 
     $this->actingAs($user)->postJson('/ir', irPayload())->assertCreated();
     $ir = irRecord();
@@ -226,8 +226,8 @@ test('deleting an ir removes its attachments from storage', function () {
 
 test('the ir index shows who created and who actioned the record', function () {
     Storage::fake('s3');
-    $creator = createIrUser(['entry_submittals']);
-    $approver = createIrUser(['entry_submittals', 'action_submittals']);
+    $creator = createIrUser(['contractor_submittals_entry']);
+    $approver = createIrUser(['contractor_submittals_entry', 'action_submittals']);
 
     $this->actingAs($creator)->postJson('/ir', irPayload())->assertCreated();
     $ir = irRecord();
@@ -254,7 +254,7 @@ test('the ir index shows who created and who actioned the record', function () {
 
 test('the ir action endpoint validates only the action fields', function () {
     Storage::fake('s3');
-    $user = createIrUser(['entry_submittals', 'action_submittals']);
+    $user = createIrUser(['contractor_submittals_entry', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/ir', irPayload(['approval' => null]))->assertCreated();
     $ir = irRecord();
@@ -275,7 +275,7 @@ test('the ir action endpoint validates only the action fields', function () {
 
 test('a user without approve_ir cannot use the ir action endpoint', function () {
     Storage::fake('s3');
-    $user = createIrUser(['entry_submittals']);
+    $user = createIrUser(['contractor_submittals_entry']);
 
     $this->actingAs($user)->postJson('/ir', irPayload())->assertCreated();
     $ir = irRecord();
@@ -290,7 +290,7 @@ test('a user without approve_ir cannot use the ir action endpoint', function () 
 
 test('an actioned ir cannot be edited through the data-entry endpoint', function () {
     Storage::fake('s3');
-    $user = createIrUser(['entry_submittals', 'action_submittals']);
+    $user = createIrUser(['contractor_submittals_entry', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/ir', irPayload(['approval' => null]))->assertCreated();
     $ir = irRecord();

@@ -1,7 +1,13 @@
 <?php
 
+use App\Models\Company;
+use App\Models\Permission;
+use App\Models\User;
 use App\Support\SubmittalDefinition;
+use App\Support\SubmittalPermission;
 use App\Support\SubmittalSchema;
+use Database\Seeders\PermissionSeeder;
+use Illuminate\Support\Facades\Storage;
 
 test('submittal definitions are typed and schema-derived', function () {
     $definition = app(SubmittalSchema::class)->definition('tr');
@@ -83,4 +89,103 @@ test('action modal options come from schema labels, not PDF geometry', function 
 
     expect($trConfig['show_items'])->toBeTrue()
         ->and($trConfig['item_action_options']['A'])->toBe('Approved');
+});
+
+function entrySplitUser(array $permissionNames): User
+{
+    $user = User::factory()->create([
+        'company_id' => Company::create([
+            'name_en' => 'Entry Split Co',
+            'name_ar' => 'شركة',
+        ])->id,
+    ]);
+    $permissions = collect($permissionNames)->map(fn (string $name): Permission => Permission::firstOrCreate(
+        ['name' => $name],
+        ['description_en' => $name, 'description_ar' => $name]
+    ));
+
+    $user->permissions()->attach($permissions->pluck('id')->unique()->all());
+    $user->clearCache();
+
+    return $user;
+}
+
+test('entry permissions are mapped per family', function () {
+    foreach (['tr', 'ir', 'rfssa', 'rfsa', 'mir', 'dr'] as $type) {
+        expect(SubmittalPermission::entryFor($type))->toBe(SubmittalPermission::CONTRACTOR_ENTRY);
+    }
+
+    foreach (['ncr', 'svn'] as $type) {
+        expect(SubmittalPermission::entryFor($type))->toBe(SubmittalPermission::CONSULTANT_ENTRY);
+    }
+});
+
+test('contractor entry cannot create consultant submittals and vice versa', function () {
+    Storage::fake('s3');
+
+    $contractor = entrySplitUser(['contractor_submittals_entry', 'view_all_submittals']);
+    $consultant = entrySplitUser(['consultant_submittals_entry', 'view_all_submittals']);
+
+    $ncrPayload = [
+        'ncr_number' => '001',
+        'date' => '2026-04-14',
+        'project_title' => 'Test Project',
+        'contract_no' => 'CTR-1',
+        'engineer' => 'Pace',
+        'contractor' => 'Unipiles',
+        'subject' => 'Non-conforming concrete',
+        'area' => 'Zone A',
+        'reference' => 'ITP-12',
+        'action_taken' => 'partially',
+        'contractor_response' => 'Repair completed and re-inspected.',
+        'engineer_comments' => 'Accepted after re-inspection.',
+        'description' => 'Concrete cover below the approved tolerance.',
+    ];
+
+    $this->actingAs($contractor)->postJson('/ncr', $ncrPayload)->assertForbidden();
+    $this->actingAs($consultant)->postJson('/ncr', $ncrPayload)->assertCreated();
+
+    $this->actingAs($consultant)->postJson('/tr', [
+        'tr_number' => '001',
+        'revision' => '00',
+        'date' => '2026-04-14',
+        'project_title' => 'Test Project',
+        'consultant' => 'Pace',
+        'contract_no' => 'CTR-1',
+        'contractor' => 'Unipiles',
+        'items' => [['qty' => '1', 'reference' => 'DWG-01', 'type' => 'SD', 'submitted_for' => '1', 'description' => 'Item']],
+    ])->assertForbidden();
+});
+
+test('the retired entry permission no longer grants entry', function () {
+    Storage::fake('s3');
+
+    $legacy = entrySplitUser(['entry_submittals', 'view_all_submittals']);
+
+    $this->actingAs($legacy)->postJson('/tr', [
+        'tr_number' => '001',
+        'revision' => '00',
+        'date' => '2026-04-14',
+        'project_title' => 'Test Project',
+        'consultant' => 'Pace',
+        'contract_no' => 'CTR-1',
+        'contractor' => 'Unipiles',
+        'items' => [['qty' => '1', 'reference' => 'DWG-01', 'type' => 'SD', 'submitted_for' => '1', 'description' => 'Item']],
+    ])->assertForbidden();
+});
+
+test('seeding migrates legacy entry holders to both family permissions and removes the old permission', function () {
+    $user = entrySplitUser(['entry_submittals']);
+
+    $this->seed(PermissionSeeder::class);
+
+    $user->clearCache();
+
+    expect($user->fresh()->hasPermissionTo('contractor_submittals_entry'))->toBeTrue()
+        ->and($user->fresh()->hasPermissionTo('consultant_submittals_entry'))->toBeTrue()
+        ->and($user->fresh()->hasPermissionTo('entry_submittals'))->toBeFalse()
+        ->and(Permission::where('name', 'entry_submittals')->exists())->toBeFalse()
+        ->and(Permission::where('description_en', 'Submittals Entry')->exists())->toBeFalse()
+        ->and(Permission::where('description_en', 'Contractor Submittals Entry')->exists())->toBeTrue()
+        ->and(Permission::where('description_en', 'Consultant Submittals Entry')->exists())->toBeTrue();
 });

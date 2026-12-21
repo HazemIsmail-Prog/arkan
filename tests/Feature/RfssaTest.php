@@ -70,7 +70,7 @@ test('users without rfssa permission cannot view the rfssa json list', function 
 });
 
 test('users with rfssa permission can view the submittals page', function () {
-    $this->actingAs(createRfssaUser(['entry_submittals']))
+    $this->actingAs(createRfssaUser(['contractor_submittals_entry']))
         ->get('/rfssa')
         ->assertOk()
         ->assertSee('Submittals')
@@ -79,13 +79,13 @@ test('users with rfssa permission can view the submittals page', function () {
 });
 
 test('the rfssa action form is gated by action permission', function () {
-    $this->actingAs(createRfssaUser(['entry_submittals']))
+    $this->actingAs(createRfssaUser(['contractor_submittals_entry']))
         ->get('/rfssa')
         ->assertOk()
         ->assertDontSee('rfssa-action-modal')
         ->assertSee('window.canTakeSubmittalsAction = false', false);
 
-    $this->actingAs(createRfssaUser(['entry_submittals', 'action_submittals']))
+    $this->actingAs(createRfssaUser(['contractor_submittals_entry', 'action_submittals']))
         ->get('/rfssa')
         ->assertOk()
         ->assertSee('rfssa-action-modal')
@@ -93,7 +93,7 @@ test('the rfssa action form is gated by action permission', function () {
 });
 
 test('the rfssa approval selector is shown to approvers', function () {
-    $this->actingAs(createRfssaUser(['entry_submittals', 'action_submittals']))
+    $this->actingAs(createRfssaUser(['contractor_submittals_entry', 'action_submittals']))
         ->get('/rfssa')
         ->assertOk()
         ->assertSee('Select approval');
@@ -108,14 +108,14 @@ test('new rfssa forms default to the next rfssa number', function () {
         'template_data' => submittalTemplateValues('rfssa'),
     ]);
 
-    $this->actingAs(createRfssaUser(['entry_submittals']))
+    $this->actingAs(createRfssaUser(['contractor_submittals_entry']))
         ->get('/rfssa')
         ->assertOk()
         ->assertSee('window.submittalNextNumbers = {"rfssa":"002"}', false);
 });
 
 test('rfssa validation errors include the invalid fields', function () {
-    $user = createRfssaUser(['entry_submittals']);
+    $user = createRfssaUser(['contractor_submittals_entry']);
 
     $this->actingAs($user)
         ->postJson('/rfssa', rfssaPayload([
@@ -130,7 +130,7 @@ test('the global submittal permissions are seeded', function () {
     $this->seed(PermissionSeeder::class);
 
     expect(Permission::where('name', 'view_all_submittals')->exists())->toBeTrue()
-        ->and(Permission::where('name', 'entry_submittals')->exists())->toBeTrue()
+        ->and(Permission::where('name', 'contractor_submittals_entry')->exists())->toBeTrue()
         ->and(Permission::where('name', 'action_submittals')->exists())->toBeTrue()
         ->and(Permission::where('name', 'delete_submittals')->exists())->toBeTrue()
         ->and(Permission::where('name', 'view_all_submittals_attachments')->exists())->toBeTrue()
@@ -141,7 +141,7 @@ test('the global submittal permissions are seeded', function () {
 
 test('an approver can set the rfssa approval', function () {
     Storage::fake('s3');
-    $user = createRfssaUser(['entry_submittals', 'action_submittals']);
+    $user = createRfssaUser(['contractor_submittals_entry', 'action_submittals']);
 
     $response = $this->actingAs($user)
         ->postJson('/rfssa', rfssaPayload(['approval' => 'approved_as_noted']))
@@ -153,7 +153,7 @@ test('an approver can set the rfssa approval', function () {
 
 test('a user without approve_rfssa cannot set the rfssa approval', function () {
     Storage::fake('s3');
-    $user = createRfssaUser(['entry_submittals']);
+    $user = createRfssaUser(['contractor_submittals_entry']);
 
     $response = $this->actingAs($user)
         ->postJson('/rfssa', rfssaPayload(['approval' => 'approved']))
@@ -165,7 +165,7 @@ test('a user without approve_rfssa cannot set the rfssa approval', function () {
 
 test('an rfssa can be created with a generated pdf attachment', function () {
     Storage::fake('s3');
-    $user = createRfssaUser(['entry_submittals']);
+    $user = createRfssaUser(['contractor_submittals_entry']);
 
     $response = $this->actingAs($user)->postJson('/rfssa', rfssaPayload())->assertCreated();
 
@@ -182,7 +182,7 @@ test('an rfssa can be created with a generated pdf attachment', function () {
 
 test('updating an rfssa regenerates the pdf without creating duplicate generated attachments', function () {
     Storage::fake('s3');
-    $user = createRfssaUser(['entry_submittals']);
+    $user = createRfssaUser(['contractor_submittals_entry']);
 
     $this->actingAs($user)->postJson('/rfssa', rfssaPayload())->assertCreated();
     $rfssa = rfssaRecord();
@@ -208,7 +208,7 @@ test('updating an rfssa regenerates the pdf without creating duplicate generated
 
 test('deleting an rfssa removes its attachments from storage', function () {
     Storage::fake('s3');
-    $user = createRfssaUser(['entry_submittals', 'delete_submittals']);
+    $user = createRfssaUser(['contractor_submittals_entry', 'delete_submittals']);
 
     $this->actingAs($user)->postJson('/rfssa', rfssaPayload())->assertCreated();
     $rfssa = rfssaRecord();
@@ -222,7 +222,7 @@ test('deleting an rfssa removes its attachments from storage', function () {
 
 test('the rfssa action endpoint validates only the action fields', function () {
     Storage::fake('s3');
-    $user = createRfssaUser(['entry_submittals', 'action_submittals']);
+    $user = createRfssaUser(['contractor_submittals_entry', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/rfssa', rfssaPayload(['approval' => null]))->assertCreated();
     $rfssa = rfssaRecord();
@@ -240,7 +240,7 @@ test('the rfssa action endpoint validates only the action fields', function () {
 
 test('an actioned rfssa cannot be edited through the data-entry endpoint', function () {
     Storage::fake('s3');
-    $user = createRfssaUser(['entry_submittals', 'action_submittals']);
+    $user = createRfssaUser(['contractor_submittals_entry', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/rfssa', rfssaPayload(['approval' => null]))->assertCreated();
     $rfssa = rfssaRecord();

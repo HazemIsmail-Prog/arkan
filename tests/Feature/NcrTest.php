@@ -69,7 +69,7 @@ test('users without submittal permission cannot view the ncr list', function () 
 });
 
 test('users with submittal permission can view the ncr page', function () {
-    $this->actingAs(createNcrUser(['entry_submittals', 'action_submittals']))
+    $this->actingAs(createNcrUser(['consultant_submittals_entry', 'action_submittals']))
         ->get('/ncr')
         ->assertOk()
         ->assertSee('Submittals')
@@ -81,7 +81,7 @@ test('users with submittal permission can view the ncr page', function () {
 
 test('an ncr can be created with a generated pdf', function () {
     Storage::fake('s3');
-    $user = createNcrUser(['entry_submittals']);
+    $user = createNcrUser(['consultant_submittals_entry']);
 
     $response = $this->actingAs($user)
         ->postJson('/ncr', ncrPayload())
@@ -109,7 +109,7 @@ test('an ncr can be created with a generated pdf', function () {
 
 test('the ncr form omits the revision and the server defaults it to 00', function () {
     Storage::fake('s3');
-    $user = createNcrUser(['entry_submittals']);
+    $user = createNcrUser(['consultant_submittals_entry']);
 
     $payload = ncrPayload();
     unset($payload['revision']);
@@ -121,7 +121,7 @@ test('the ncr form omits the revision and the server defaults it to 00', functio
 
 test('updating an ncr replaces the generated pdf', function () {
     Storage::fake('s3');
-    $user = createNcrUser(['entry_submittals']);
+    $user = createNcrUser(['consultant_submittals_entry']);
 
     $this->actingAs($user)->postJson('/ncr', ncrPayload())->assertCreated();
     $ncr = ncrRecord();
@@ -147,7 +147,7 @@ test('updating an ncr replaces the generated pdf', function () {
 
 test('an ncr can be regenerated and deleted', function () {
     Storage::fake('s3');
-    $user = createNcrUser(['entry_submittals', 'delete_submittals']);
+    $user = createNcrUser(['consultant_submittals_entry', 'delete_submittals']);
 
     $this->actingAs($user)->postJson('/ncr', ncrPayload())->assertCreated();
     $ncr = ncrRecord();
@@ -164,7 +164,7 @@ test('an ncr can be regenerated and deleted', function () {
 
 test('the ncr action endpoint is unavailable', function () {
     Storage::fake('s3');
-    $user = createNcrUser(['entry_submittals', 'action_submittals']);
+    $user = createNcrUser(['consultant_submittals_entry', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/ncr', ncrPayload())->assertCreated();
     $ncr = ncrRecord();
@@ -176,7 +176,7 @@ test('the ncr action endpoint is unavailable', function () {
 
 test('ncr records are listed newest number first and without actionable flags', function () {
     Storage::fake('s3');
-    $user = createNcrUser(['entry_submittals', 'action_submittals']);
+    $user = createNcrUser(['consultant_submittals_entry', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/ncr', ncrPayload(['ncr_number' => '002']))->assertCreated();
     $this->actingAs($user)->postJson('/ncr', ncrPayload(['ncr_number' => '010']))->assertCreated();
