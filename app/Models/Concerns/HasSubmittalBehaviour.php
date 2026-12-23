@@ -23,6 +23,7 @@ trait HasSubmittalBehaviour
     {
         $this->appends = array_merge($this->appends, [
             'can_update',
+            'can_respond',
             'can_action',
             'can_unaction',
             'can_revise',
@@ -120,6 +121,13 @@ trait HasSubmittalBehaviour
     public function getCanUpdateAttribute()
     {
         return ! $this->actioned_at
+            && $this->canEnter();
+    }
+
+    public function getCanRespondAttribute()
+    {
+        return $this->definition()->isRespondable()
+            && ! $this->actioned_at
             && $this->canEnter();
     }
 

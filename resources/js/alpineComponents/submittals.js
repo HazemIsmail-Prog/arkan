@@ -92,10 +92,19 @@ window.submittalFieldsFor = (type, context) => {
 // Fields owned by the approver-only "Take Action" form, derived from schema.
 window.submittalActionFieldsFor = (type) => window.submittalFieldsFor(type, 'action').map((field) => field.key);
 
+// Fields owned by the response form submitted before any action, derived from schema.
+window.submittalRespondFieldsFor = (type) => window.submittalFieldsFor(type, 'respond').map((field) => field.key);
+
 window.submittalActionItemFieldsFor = (type) => {
     const fields = window.submittalSchemaFor(type).items?.fields || [];
 
     return fields.filter((field) => field.context === 'action').map((field) => field.key);
+};
+
+window.submittalRespondItemFieldsFor = (type) => {
+    const fields = window.submittalSchemaFor(type).items?.fields || [];
+
+    return fields.filter((field) => field.context === 'respond').map((field) => field.key);
 };
 
 window.submittalItemDisplayFieldsFor = (type) => {
@@ -219,6 +228,8 @@ window.validateSubmittalForm = (form, type, mode = 'all') => {
 window.submittalActionMixin = (type, listName) => ({
     actionForm: {},
     actionSubmitting: false,
+    respondForm: {},
+    respondSubmitting: false,
     unactioning: null,
     formatDateTime: window.formatSubmittalDateTime,
     formatDateOnly: window.formatSubmittalDateOnly,
@@ -252,13 +263,100 @@ window.submittalActionMixin = (type, listName) => ({
         return form;
     },
 
+    getEmptyRespondForm() {
+        const form = Object.fromEntries(
+            window.submittalRespondFieldsFor(type).map((field) => [field, ''])
+        );
+
+        if (window.submittalRespondItemFieldsFor(type).length) {
+            form.items = [];
+        }
+
+        return form;
+    },
+
     // Data-entry forms never send approval/action fields.
     withoutActionFields(record) {
-        const omitted = new Set(window.submittalActionFieldsFor(type));
+        const omitted = new Set([
+            ...window.submittalActionFieldsFor(type),
+            ...window.submittalRespondFieldsFor(type),
+        ]);
 
         return Object.fromEntries(
             Object.entries(record || {}).filter(([field]) => !omitted.has(field))
         );
+    },
+
+    showRespondFormModal(record) {
+        if (! record.can_respond) {
+            return;
+        }
+
+        const respondForm = this.getEmptyRespondForm();
+        respondForm.id = record.id;
+
+        window.submittalRespondFieldsFor(type).forEach((field) => {
+            respondForm[field] = record[field] ?? '';
+        });
+
+        const itemFields = window.submittalRespondItemFieldsFor(type);
+        const displayFields = window.submittalItemDisplayFieldsFor(type);
+
+        if (itemFields.length) {
+            respondForm.items = (record.items || []).map((item) => {
+                const row = { id: item.id };
+
+                displayFields.forEach((field) => {
+                    row[field] = item[field] ?? '';
+                });
+
+                itemFields.forEach((field) => {
+                    row[field] = item[field] ?? '';
+                });
+
+                return row;
+            });
+        }
+
+        this.respondForm = respondForm;
+        this.clearFormErrors();
+        Flux.modal(`${type}-respond-modal`).show();
+    },
+
+    submitRespondForm() {
+        if (! this.respondForm.id) {
+            return;
+        }
+
+        const errors = window.validateSubmittalForm(this.respondForm, type, 'respond');
+
+        if (Object.keys(errors).length > 0) {
+            this.formErrors = errors;
+            this.error = null;
+
+            return;
+        }
+
+        this.respondSubmitting = true;
+        this.error = null;
+        this.clearFormErrors();
+
+        axios.put(`/${type}/${this.respondForm.id}/respond`, this.respondForm)
+            .then(response => {
+                this[listName] = this[listName].map(record =>
+                    record.id === response.data.id ? response.data : record
+                );
+
+                this.respondForm = this.getEmptyRespondForm();
+                Flux.modal(`${type}-respond-modal`).close();
+            })
+            .catch(error => {
+                this.setFormErrors(error, `Unable to submit the response for ${type.toUpperCase()}.`);
+                console.error(error);
+            })
+            .finally(() => {
+                this.respondSubmitting = false;
+            });
     },
 
     showActionFormModal(record) {

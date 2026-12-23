@@ -81,6 +81,13 @@
                         x-on:attachment-deleted.window="handleAttachmentDeletedEvent"
                     >
                         @include('modals.submittal-form', ['type' => $activeType, 'label' => $activeLabel, 'schema' => $activeSchema])
+                        @if($entrySubmittals && ($activeSchema['respond_enabled'] ?? false))
+                            @include('modals.submittal-respond-form', [
+                                'type' => $activeType,
+                                'label' => $activeLabel,
+                                'fields' => $submittalRespondForms[$activeType]['fields'],
+                            ])
+                        @endif
                         @if($actionSubmittals && $actionable)
                             @include('modals.submittal-action-form', [
                                 'type' => $activeType,
@@ -246,7 +253,7 @@
                                             <tr>
                                                 <th>{{ __('NCR #') }}</th><th>{{ __('Rev') }}</th><th>{{ __('Date') }}</th>
                                                 <th>{{ __('Description') }}</th>
-                                                <th>{{ __('Created By') }}</th><th></th>
+                                                <th>{{ __('Created By') }}</th><th>{{ __('Actioned By') }}</th><th></th>
                                             </tr>
                                             <tr>
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.ncr_number" /></th>
@@ -254,13 +261,19 @@
                                                 <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
                                                 <th></th>
                                                 <th></th>
+                                                <th>
+                                                    <label class="inline-flex items-center gap-2 text-xs font-normal text-zinc-600 dark:text-zinc-300">
+                                                        <input type="checkbox" x-model="filters.unactioned_only" class="rounded border-zinc-300 text-blue-600 shadow-sm focus:ring-blue-500 dark:border-zinc-600 dark:bg-zinc-300">
+                                                        <span>{{ __('Unactioned only') }}</span>
+                                                    </label>
+                                                </th>
                                                 <th><flux:button variant="outline" @click="clearFilters">{{ __('Clear Filters') }}</flux:button></th>
                                             </tr>
                                         @elseif($activeType === 'svn')
                                             <tr>
                                                 <th>{{ __('SVN #') }}</th><th>{{ __('Rev') }}</th><th>{{ __('Date') }}</th>
                                                 <th>{{ __('Description') }}</th>
-                                                <th>{{ __('Created By') }}</th><th></th>
+                                                <th>{{ __('Created By') }}</th><th>{{ __('Actioned By') }}</th><th></th>
                                             </tr>
                                             <tr>
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.svn_number" /></th>
@@ -268,6 +281,12 @@
                                                 <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
                                                 <th></th>
                                                 <th></th>
+                                                <th>
+                                                    <label class="inline-flex items-center gap-2 text-xs font-normal text-zinc-600 dark:text-zinc-300">
+                                                        <input type="checkbox" x-model="filters.unactioned_only" class="rounded border-zinc-300 text-blue-600 shadow-sm focus:ring-blue-500 dark:border-zinc-600 dark:bg-zinc-300">
+                                                        <span>{{ __('Unactioned only') }}</span>
+                                                    </label>
+                                                </th>
                                                 <th><flux:button variant="outline" @click="clearFilters">{{ __('Clear Filters') }}</flux:button></th>
                                             </tr>
                                         @endif
@@ -521,7 +540,7 @@
                                                 </tr>
                                             </template>
                                         @elseif($activeType === 'ncr')
-                                            <template x-if="ncrs.length === 0"><tr><td colspan="6" class="text-center text-gray-400 py-8">{{ __('No NCRs found.') }}</td></tr></template>
+                                            <template x-if="ncrs.length === 0"><tr><td colspan="7" class="text-center text-gray-400 py-8">{{ __('No NCRs found.') }}</td></tr></template>
                                             <template x-for="ncr in ncrs" :key="ncr.id + getLastUpdatedAttachment(ncr)">
                                                 <tr>
                                                     <td class="whitespace-nowrap" x-text="ncr.display_number"></td>
@@ -538,6 +557,17 @@
                                                             </div>
                                                         </div>
                                                     </td>
+                                                    <td class="align-top">
+                                                        <div class="min-w-44 py-1">
+                                                            <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="ncr.actioner?.name || '—'"></div>
+                                                            <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500" x-text="ncr.actioner?.company_name || ''"></div>
+                                                            <div class="mt-2 flex flex-col text-xs" x-show="ncr.actioned_at">
+                                                                <span class="font-medium text-emerald-700 dark:text-emerald-300" x-text="formatDateOnly(ncr.actioned_at)"></span>
+                                                                <span class="text-zinc-500 dark:text-zinc-400" x-text="formatTimeOnly(ncr.actioned_at)"></span>
+                                                            </div>
+                                                            <span class="mt-2 inline-flex w-fit items-center rounded-full px-2.5 py-1 text-xs font-medium" :class="window.submittalStatusClass('ncr', ncr)" x-text="window.submittalStatusLabel('ncr', ncr)"></span>
+                                                        </div>
+                                                    </td>
                                                     <td>
                                                         <div class="flex flex-col items-end gap-2">
                                                             <template x-if="ncr.can_view_attachment">
@@ -546,14 +576,14 @@
                                                                 </div>
                                                             </template>
                                                             <div class="flex gap-1 justify-end items-center">
-                                                                @include('includes.submittal-row-actions', ['record' => 'ncr', 'onRevise' => 'showRevisionFormModal(ncr)', 'onEdit' => 'showEditFormModal(ncr)', 'onDelete' => 'deleteNcr(ncr)', 'deleting' => 'deleting === ncr.id'])
+                                                                @include('includes.submittal-row-actions', ['record' => 'ncr', 'onRevise' => 'showRevisionFormModal(ncr)', 'onRespond' => 'showRespondFormModal(ncr)', 'onEdit' => 'showEditFormModal(ncr)', 'onDelete' => 'deleteNcr(ncr)', 'deleting' => 'deleting === ncr.id'])
                                                             </div>
                                                         </div>
                                                     </td>
                                                 </tr>
                                             </template>
                                         @elseif($activeType === 'svn')
-                                            <template x-if="svns.length === 0"><tr><td colspan="6" class="text-center text-gray-400 py-8">{{ __('No SVNs found.') }}</td></tr></template>
+                                            <template x-if="svns.length === 0"><tr><td colspan="7" class="text-center text-gray-400 py-8">{{ __('No SVNs found.') }}</td></tr></template>
                                             <template x-for="svn in svns" :key="svn.id + getLastUpdatedAttachment(svn)">
                                                 <tr>
                                                     <td class="whitespace-nowrap" x-text="svn.display_number"></td>
@@ -566,8 +596,19 @@
                                                             <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500" x-text="svn.creator?.company_name || ''"></div>
                                                             <div class="mt-2 flex flex-col text-xs text-zinc-500 dark:text-zinc-400">
                                                                 <span class="font-medium text-zinc-600 dark:text-zinc-300" x-text="formatDateOnly(svn.created_at)"></span>
-                                                                <span x-text="formatTimeOnly(svn.created_at)"></span>
+                                                                <span class="text-zinc-500 dark:text-zinc-400" x-text="formatTimeOnly(svn.created_at)"></span>
                                                             </div>
+                                                        </div>
+                                                    </td>
+                                                    <td class="align-top">
+                                                        <div class="min-w-44 py-1">
+                                                            <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="svn.actioner?.name || '—'"></div>
+                                                            <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500" x-text="svn.actioner?.company_name || ''"></div>
+                                                            <div class="mt-2 flex flex-col text-xs" x-show="svn.actioned_at">
+                                                                <span class="font-medium text-emerald-700 dark:text-emerald-300" x-text="formatDateOnly(svn.actioned_at)"></span>
+                                                                <span class="text-zinc-500 dark:text-zinc-400" x-text="formatTimeOnly(svn.actioned_at)"></span>
+                                                            </div>
+                                                            <span class="mt-2 inline-flex w-fit items-center rounded-full px-2.5 py-1 text-xs font-medium" :class="window.submittalStatusClass('svn', svn)" x-text="window.submittalStatusLabel('svn', svn)"></span>
                                                         </div>
                                                     </td>
                                                     <td>
@@ -578,7 +619,7 @@
                                                                 </div>
                                                             </template>
                                                             <div class="flex gap-1 justify-end items-center">
-                                                                @include('includes.submittal-row-actions', ['record' => 'svn', 'onRevise' => 'showRevisionFormModal(svn)', 'onEdit' => 'showEditFormModal(svn)', 'onDelete' => 'deleteSvn(svn)', 'deleting' => 'deleting === svn.id'])
+                                                                @include('includes.submittal-row-actions', ['record' => 'svn', 'onRevise' => 'showRevisionFormModal(svn)', 'onRespond' => 'showRespondFormModal(svn)', 'onEdit' => 'showEditFormModal(svn)', 'onDelete' => 'deleteSvn(svn)', 'deleting' => 'deleting === svn.id'])
                                                             </div>
                                                         </div>
                                                     </td>

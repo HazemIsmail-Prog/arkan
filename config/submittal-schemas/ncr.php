@@ -9,8 +9,11 @@ return [
         'number_field' => 'ncr_number',
         'has_items' => false,
         'approval_field' => null,
-        'action_field' => null,
-        'action_fields' => [],
+        'action_field' => 'action_taken',
+        'action_fields' => [
+            'action_taken',
+            'engineer_comments',
+        ],
         'revisionable' => false,
         'eager_load' => [
             'creator',
@@ -199,7 +202,7 @@ return [
             'label' => [
                 'en' => 'Action Taken',
             ],
-            'context' => 'entry',
+            'context' => 'action',
             'input_type' => 'select',
             'required' => false,
             'default' => null,
@@ -219,7 +222,7 @@ return [
             'label' => [
                 'en' => "Contractor's Response / Confirmation of Action",
             ],
-            'context' => 'entry',
+            'context' => 'respond',
             'input_type' => 'textarea',
             'required' => false,
             'default' => '',
@@ -236,7 +239,7 @@ return [
             'label' => [
                 'en' => "Engineer's Representative's Comments",
             ],
-            'context' => 'entry',
+            'context' => 'action',
             'input_type' => 'textarea',
             'required' => false,
             'default' => '',
@@ -258,6 +261,34 @@ return [
             'required' => false,
             'default' => null,
             'request_key' => 'creator.name',
+            'storage' => [
+                'kind' => 'none',
+            ],
+            'validation' => [],
+        ],
+        'actioner.name' => [
+            'label' => [
+                'en' => "Engineer's Representative (Action) Name",
+            ],
+            'context' => 'system',
+            'input_type' => null,
+            'required' => false,
+            'default' => null,
+            'request_key' => 'actioner.name',
+            'storage' => [
+                'kind' => 'none',
+            ],
+            'validation' => [],
+        ],
+        'actioned_at' => [
+            'label' => [
+                'en' => "Engineer's Representative (Action) Date",
+            ],
+            'context' => 'system',
+            'input_type' => null,
+            'required' => false,
+            'default' => null,
+            'request_key' => 'actioned_at',
             'storage' => [
                 'kind' => 'none',
             ],
@@ -347,6 +378,18 @@ return [
                 'w' => 53.4,
                 'h' => 9.25,
             ],
+            'actioner_name' => [
+                'x' => 166.5,
+                'y' => 697.5,
+                'w' => 250.5,
+                'h' => 11.6,
+            ],
+            'actioner_date' => [
+                'x' => 460.0,
+                'y' => 699.0,
+                'w' => 53.4,
+                'h' => 9.25,
+            ],
         ],
         'action_taken_boxes' => [
             'completely' => ['x' => 148.58, 'y' => 558.9, 'w' => 11.04, 'h' => 11.04],
@@ -368,6 +411,11 @@ return [
             'contractor_response' => 'contractor_response',
             'engineer_comments' => 'engineer_comments',
             'creator_name' => 'creator.name',
+            'actioner_name' => 'actioner.name',
+            'actioner_date' => [
+                'actioned_at',
+                'd/m/Y',
+            ],
             'date' => [
                 'date',
                 'd-m-Y',
@@ -381,12 +429,14 @@ return [
             'ncr_number',
             'date',
             'creator_date',
+            'actioner_date',
         ],
         'small_font' => [
             'subject',
             'contractor_response',
             'engineer_comments',
             'creator_date',
+            'actioner_date',
         ],
         'small_font_size' => 8,
         'font_size' => 9,
@@ -403,6 +453,14 @@ return [
                 'disk' => 'public',
                 'x' => 284.0,
                 'y' => 340.5,
+                'w' => 133.0,
+                'h' => 24.7,
+            ],
+            [
+                'attribute' => 'actioner.signature_path',
+                'disk' => 'public',
+                'x' => 284.0,
+                'y' => 686.5,
                 'w' => 133.0,
                 'h' => 24.7,
             ],

@@ -12,6 +12,21 @@
         </flux:tooltip>
     </template>
 
+    @if(isset($onRespond))
+        <template x-if="{{ $record }}.can_respond">
+            <flux:tooltip :content="__('Respond')" position="top">
+                <button
+                    type="button"
+                    class="submittal-icon-button text-indigo-500 dark:text-indigo-300"
+                    aria-label="{{ __('Respond') }}"
+                    x-on:click="{{ $onRespond }}"
+                >
+                    <flux:icon.chat-bubble-bottom-center-text class="size-4" />
+                </button>
+            </flux:tooltip>
+        </template>
+    @endif
+
     <template x-if="{{ $record }}.can_unaction">
         <flux:tooltip :content="__('Un-action')" position="top">
             <button

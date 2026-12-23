@@ -9,8 +9,11 @@ return [
         'number_field' => 'svn_number',
         'has_items' => true,
         'approval_field' => null,
-        'action_field' => null,
-        'action_fields' => [],
+        'action_field' => 'action_taken',
+        'action_fields' => [
+            'action_taken',
+            'engineer_comments',
+        ],
         'revisionable' => false,
         'eager_load' => [
             'creator',
@@ -163,7 +166,7 @@ return [
             'label' => [
                 'en' => 'Action Taken',
             ],
-            'context' => 'entry',
+            'context' => 'action',
             'input_type' => 'select',
             'required' => false,
             'default' => null,
@@ -183,7 +186,7 @@ return [
             'label' => [
                 'en' => "Contractor's Response / Confirmation of Action",
             ],
-            'context' => 'entry',
+            'context' => 'respond',
             'input_type' => 'textarea',
             'required' => false,
             'default' => '',
@@ -200,7 +203,7 @@ return [
             'label' => [
                 'en' => "Engineer's Representative's Comments",
             ],
-            'context' => 'entry',
+            'context' => 'action',
             'input_type' => 'textarea',
             'required' => false,
             'default' => '',
@@ -222,6 +225,34 @@ return [
             'required' => false,
             'default' => null,
             'request_key' => 'creator.name',
+            'storage' => [
+                'kind' => 'none',
+            ],
+            'validation' => [],
+        ],
+        'actioner.name' => [
+            'label' => [
+                'en' => "Engineer's Representative (Action) Name",
+            ],
+            'context' => 'system',
+            'input_type' => null,
+            'required' => false,
+            'default' => null,
+            'request_key' => 'actioner.name',
+            'storage' => [
+                'kind' => 'none',
+            ],
+            'validation' => [],
+        ],
+        'actioned_at' => [
+            'label' => [
+                'en' => "Engineer's Representative (Action) Date",
+            ],
+            'context' => 'system',
+            'input_type' => null,
+            'required' => false,
+            'default' => null,
+            'request_key' => 'actioned_at',
             'storage' => [
                 'kind' => 'none',
             ],
@@ -322,6 +353,18 @@ return [
                 'w' => 72.0,
                 'h' => 9.2,
             ],
+            'actioner_name' => [
+                'x' => 128.5,
+                'y' => 488.0,
+                'w' => 110.0,
+                'h' => 9.2,
+            ],
+            'actioner_date' => [
+                'x' => 290.5,
+                'y' => 488.0,
+                'w' => 72.0,
+                'h' => 9.2,
+            ],
             'contractor_response' => [
                 'x' => 38.0,
                 'y' => 307.5,
@@ -400,6 +443,11 @@ return [
             'contractor_response' => 'contractor_response',
             'engineer_comments' => 'engineer_comments',
             'creator_name' => 'creator.name',
+            'actioner_name' => 'actioner.name',
+            'actioner_date' => [
+                'actioned_at',
+                'd/m/Y',
+            ],
             'date' => [
                 'date',
                 'd-m-Y',
@@ -426,6 +474,7 @@ return [
             'svn_number',
             'date',
             'creator_date',
+            'actioner_date',
         ],
         'small_font' => [
             'location',
@@ -433,6 +482,8 @@ return [
             'engineer_comments',
             'creator_name',
             'creator_date',
+            'actioner_name',
+            'actioner_date',
         ],
         'small_font_size' => 8,
         'font_size' => 9,
@@ -449,6 +500,14 @@ return [
                 'disk' => 'public',
                 'x' => 180.0,
                 'y' => 267.0,
+                'w' => 96.0,
+                'h' => 13.0,
+            ],
+            [
+                'attribute' => 'actioner.signature_path',
+                'disk' => 'public',
+                'x' => 180.0,
+                'y' => 483.5,
                 'w' => 96.0,
                 'h' => 13.0,
             ],

@@ -42,9 +42,6 @@ function ncrPayload(array $overrides = []): array
         'subject' => 'Non-conforming concrete',
         'area' => 'Zone A',
         'reference' => 'ITP-12',
-        'action_taken' => 'partially',
-        'contractor_response' => 'Repair completed and re-inspected.',
-        'engineer_comments' => 'Accepted after re-inspection.',
         'description' => 'Concrete cover below the approved tolerance.',
     ], $overrides);
 }
@@ -75,8 +72,11 @@ test('users with submittal permission can view the ncr page', function () {
         ->assertSee('Submittals')
         ->assertSee('NCR')
         ->assertSee('Non-Conformance Report')
-        ->assertDontSee('ncr-action-modal')
-        ->assertSee('Subject');
+        ->assertSee('ncr-action-modal')
+        ->assertSee('ncr-respond-modal')
+        ->assertSee('Subject')
+        ->assertSee('respondForm.contractor_response', false)
+        ->assertDontSee('form.contractor_response', false);
 });
 
 test('an ncr can be created with a generated pdf', function () {
@@ -91,8 +91,10 @@ test('an ncr can be created with a generated pdf', function () {
 
     expect($response->json('ncr_number'))->toBe('007')
         ->and($response->json('revision'))->toBe('00')
-        ->and($response->json('action_taken'))->toBe('partially')
-        ->and($response->json('contractor_response'))->toBe('Repair completed and re-inspected.')
+        ->and($response->json('contractor_response'))->toBe('')
+        ->and($response->json('action_taken'))->toBeNull()
+        ->and($response->json('engineer_comments'))->toBe('')
+        ->and($response->json('can_respond'))->toBeTrue()
         ->and($response->json('can_action'))->toBeFalse()
         ->and($response->json('can_revise'))->toBeFalse()
         ->and($ncr->template_data['subject'])->toBe('Non-conforming concrete')
@@ -119,6 +121,104 @@ test('the ncr form omits the revision and the server defaults it to 00', functio
     expect(ncrRecord()->revision)->toBe('00');
 });
 
+test('the contractor response is submitted through the separate respond form', function () {
+    Storage::fake('s3');
+    $issuer = createNcrUser(['consultant_submittals_entry']);
+    $responder = createNcrUser(['consultant_submittals_entry']);
+
+    $this->actingAs($issuer)->postJson('/ncr', ncrPayload())->assertCreated();
+    $ncr = ncrRecord();
+
+    $this->actingAs($responder)
+        ->putJson("/ncr/{$ncr->id}/respond", [
+            'contractor_response' => 'Repair completed and re-inspected.',
+        ])
+        ->assertOk()
+        ->assertJsonPath('contractor_response', 'Repair completed and re-inspected.')
+        ->assertJsonPath('actioned_at', null)
+        ->assertJsonPath('can_respond', true)
+        ->assertJsonPath('can_action', false);
+
+    $ncr->refresh();
+
+    expect($ncr->contractor_response)->toBe('Repair completed and re-inspected.')
+        ->and($ncr->actioned_by)->toBeNull()
+        ->and($ncr->actioned_at)->toBeNull()
+        ->and($ncr->attachments()->count())->toBe(1);
+});
+
+test('the respond endpoint requires entry permission and cannot run after action', function () {
+    Storage::fake('s3');
+    $issuer = createNcrUser(['consultant_submittals_entry']);
+    $approver = createNcrUser(['consultant_submittals_entry', 'action_submittals']);
+    $viewer = createNcrUser(['view_all_submittals']);
+
+    $this->actingAs($issuer)->postJson('/ncr', ncrPayload())->assertCreated();
+    $ncr = ncrRecord();
+
+    $this->actingAs($viewer)
+        ->putJson("/ncr/{$ncr->id}/respond", ['contractor_response' => 'Done.'])
+        ->assertForbidden();
+
+    $this->actingAs($approver)
+        ->putJson("/ncr/{$ncr->id}/action", [
+            'action_taken' => 'completely',
+            'engineer_comments' => 'Accepted after re-inspection.',
+        ])
+        ->assertOk();
+
+    $this->actingAs($approver)
+        ->putJson("/ncr/{$ncr->id}/respond", ['contractor_response' => 'Late response.'])
+        ->assertStatus(422);
+
+    expect($ncr->fresh()->contractor_response)->toBe('');
+});
+
+test('the consultant action form stamps the ncr and clears on un-action', function () {
+    Storage::fake('s3');
+    $issuer = createNcrUser(['consultant_submittals_entry']);
+    $approver = createNcrUser(['consultant_submittals_entry', 'action_submittals']);
+
+    $this->actingAs($issuer)->postJson('/ncr', ncrPayload())->assertCreated();
+    $ncr = ncrRecord();
+
+    $this->actingAs($approver)
+        ->putJson("/ncr/{$ncr->id}/respond", [
+            'contractor_response' => 'Repair completed and re-inspected.',
+        ])
+        ->assertOk();
+
+    $this->actingAs($approver)
+        ->putJson("/ncr/{$ncr->id}/action", [
+            'action_taken' => 'partially',
+            'engineer_comments' => 'Accepted after re-inspection.',
+        ])
+        ->assertOk()
+        ->assertJsonPath('action_taken', 'partially')
+        ->assertJsonPath('engineer_comments', 'Accepted after re-inspection.')
+        ->assertJsonPath('actioner.name', $approver->name)
+        ->assertJsonPath('can_action', false)
+        ->assertJsonPath('can_unaction', true)
+        ->assertJsonPath('can_respond', false);
+
+    $ncr->refresh();
+
+    expect($ncr->actioned_by)->toBe($approver->id)
+        ->and($ncr->actioned_at)->not->toBeNull()
+        ->and($ncr->contractor_response)->toBe('Repair completed and re-inspected.');
+
+    $this->actingAs($approver)
+        ->postJson("/ncr/{$ncr->id}/unaction")
+        ->assertOk()
+        ->assertJsonPath('actioned_at', null)
+        ->assertJsonPath('action_taken', null)
+        ->assertJsonPath('engineer_comments', '')
+        ->assertJsonPath('contractor_response', 'Repair completed and re-inspected.')
+        ->assertJsonPath('can_respond', true);
+
+    expect($ncr->fresh()->actioned_at)->toBeNull();
+});
+
 test('updating an ncr replaces the generated pdf', function () {
     Storage::fake('s3');
     $user = createNcrUser(['consultant_submittals_entry']);
@@ -127,22 +227,20 @@ test('updating an ncr replaces the generated pdf', function () {
     $ncr = ncrRecord();
     $oldPath = $ncr->attachments()->sole()->path;
 
-    $response = $this->actingAs($user)
+    $this->actingAs($user)
         ->putJson("/ncr/{$ncr->id}", ncrPayload([
-            'action_taken' => 'completely',
-            'engineer_comments' => 'Closed after final inspection.',
+            'subject' => 'Updated subject after re-inspection.',
         ]))
         ->assertOk();
 
-    expect($response->json('action_taken'))->toBe('completely')
-        ->and($ncr->attachments()->count())->toBe(1);
+    expect($ncr->attachments()->count())->toBe(1);
 
     $attachment = $ncr->attachments()->sole();
 
     expect($oldPath)->toBe('attachments/ncr/NCR-ARKAN-BP1-UP-2026-007.pdf')
         ->and($attachment->path)->toBe($oldPath)
         ->and($ncr->fresh()->revision)->toBe('00')
-        ->and($ncr->fresh()->engineer_comments)->toBe('Closed after final inspection.');
+        ->and($ncr->fresh()->subject)->toBe('Updated subject after re-inspection.');
 });
 
 test('an ncr can be regenerated and deleted', function () {
@@ -162,19 +260,7 @@ test('an ncr can be regenerated and deleted', function () {
     Storage::disk('s3')->assertMissing($path);
 });
 
-test('the ncr action endpoint is unavailable', function () {
-    Storage::fake('s3');
-    $user = createNcrUser(['consultant_submittals_entry', 'action_submittals']);
-
-    $this->actingAs($user)->postJson('/ncr', ncrPayload())->assertCreated();
-    $ncr = ncrRecord();
-
-    $this->actingAs($user)
-        ->putJson("/ncr/{$ncr->id}/action", [])
-        ->assertNotFound();
-});
-
-test('ncr records are listed newest number first and without actionable flags', function () {
+test('ncr records are listed newest number first with actionable flags', function () {
     Storage::fake('s3');
     $user = createNcrUser(['consultant_submittals_entry', 'action_submittals']);
 
@@ -184,7 +270,8 @@ test('ncr records are listed newest number first and without actionable flags', 
     $response = $this->actingAs($user)->getJson('/ncr')->assertOk();
 
     expect(collect($response->json('data'))->pluck('ncr_number')->all())->toBe(['010', '002'])
-        ->and($response->json('data.0.can_action'))->toBeFalse()
+        ->and($response->json('data.0.can_respond'))->toBeTrue()
+        ->and($response->json('data.0.can_action'))->toBeTrue()
         ->and($response->json('data.0.can_revise'))->toBeFalse()
-        ->and($response->json('unactioned_count'))->toBe(0);
+        ->and($response->json('unactioned_count'))->toBe(2);
 });

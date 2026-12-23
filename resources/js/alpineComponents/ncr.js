@@ -93,9 +93,6 @@ document.addEventListener('alpine:init', () => {
                 subject: '',
                 area: '',
                 reference: '',
-                action_taken: '',
-                contractor_response: '',
-                engineer_comments: '',
             };
         },
 
@@ -137,7 +134,7 @@ document.addEventListener('alpine:init', () => {
         showEditFormModal(ncr) {
             this.form = {
                 ...this.getEmptyForm(),
-                ...ncr,
+                ...this.withoutActionFields(ncr),
             };
             this.clearFormErrors();
             Flux.modal('ncr-form-modal').show();

@@ -37,6 +37,22 @@ final class SubmittalTemplateDataBuilder
     }
 
     /**
+     * Response-stage values (for example the contractor's response on an
+     * SVN) merged onto the existing entry data; never stamps an action.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    public function respond(SubmittalDefinition $definition, array $validated, Model $record): array
+    {
+        return $this->schema->templateValues(
+            $definition->type,
+            $validated,
+            $this->existing($definition, $record)
+        );
+    }
+
+    /**
      * @param  array<string, mixed>  $validated
      * @return array<string, mixed>
      */

@@ -60,6 +60,22 @@ final class SubmittalPayload
     }
 
     /**
+     * Attributes for the response form submitted before any action
+     * (for example the contractor's response on an SVN). Entry permission
+     * is enforced by the controller; this never stamps an action.
+     *
+     * @return array<string, mixed>
+     */
+    public function forRespond(Request $request, SubmittalDefinition $definition, Model $record): array
+    {
+        $validated = $this->validator->forRespond($request, $definition);
+
+        return [
+            'template_data' => $this->templateData->respond($definition, $validated, $record),
+        ];
+    }
+
+    /**
      * Attributes for the approver-only "Take Action" form.
      *
      * @return array<string, mixed>

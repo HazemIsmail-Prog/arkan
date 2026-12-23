@@ -15,6 +15,7 @@ final readonly class SubmittalDefinition
     /**
      * @param  class-string<Model>  $model
      * @param  array<string, string>  $names
+     * @param  array<int, string>  $respondFields
      * @param  array<int, string>  $actionFields
      * @param  array<int, string>  $actionItemFields
      * @param  array<int, string>  $eagerLoad
@@ -30,11 +31,20 @@ final readonly class SubmittalDefinition
         public bool $hasItems,
         public ?string $approvalField,
         public ?string $actionField,
+        public array $respondFields,
         public array $actionFields,
         public array $actionItemFields,
         public array $eagerLoad,
         public bool $revisionable = true,
     ) {}
+
+    /**
+     * Whether the type has a separate response form (submitted before action).
+     */
+    public function isRespondable(): bool
+    {
+        return $this->respondFields !== [];
+    }
 
     /**
      * Whether the type has an approval/action form.

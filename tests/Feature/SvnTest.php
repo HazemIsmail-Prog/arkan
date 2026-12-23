@@ -40,9 +40,6 @@ function svnPayload(array $overrides = []): array
         'engineer' => 'Pace',
         'contractor' => 'Unipiles',
         'location' => 'Zone A - Level 3',
-        'action_taken' => 'partially',
-        'contractor_response' => 'Guardrails installed and inspected.',
-        'engineer_comments' => 'Accepted after re-inspection.',
         'description' => 'Scaffold safety violations at level 3.',
         'items' => [
             [
@@ -87,9 +84,12 @@ test('users with submittal permission can view the svn page', function () {
         ->assertSee('Submittals')
         ->assertSee('SVN')
         ->assertSee('Safety, Health, and Environment Violation Notice')
-        ->assertDontSee('svn-action-modal')
+        ->assertSee('svn-action-modal')
+        ->assertSee('svn-respond-modal')
         ->assertSee('Item Description')
-        ->assertSee('Action Code');
+        ->assertSee('Action Code')
+        ->assertSee('respondForm.contractor_response', false)
+        ->assertDontSee('form.contractor_response', false);
 });
 
 test('an svn can be created with item rows and a generated pdf', function () {
@@ -104,8 +104,10 @@ test('an svn can be created with item rows and a generated pdf', function () {
 
     expect($response->json('svn_number'))->toBe('007')
         ->and($response->json('revision'))->toBe('00')
-        ->and($response->json('action_taken'))->toBe('partially')
-        ->and($response->json('contractor_response'))->toBe('Guardrails installed and inspected.')
+        ->and($response->json('contractor_response'))->toBe('')
+        ->and($response->json('action_taken'))->toBeNull()
+        ->and($response->json('engineer_comments'))->toBe('')
+        ->and($response->json('can_respond'))->toBeTrue()
         ->and($response->json('can_action'))->toBeFalse()
         ->and($response->json('can_revise'))->toBeFalse()
         ->and($svn->description)->toBe('Scaffold safety violations at level 3.')
@@ -136,6 +138,104 @@ test('the svn form omits the revision and the server defaults it to 00', functio
     expect(svnRecord()->revision)->toBe('00');
 });
 
+test('the contractor response is submitted through the separate respond form', function () {
+    Storage::fake('s3');
+    $issuer = createSvnUser(['consultant_submittals_entry']);
+    $responder = createSvnUser(['consultant_submittals_entry']);
+
+    $this->actingAs($issuer)->postJson('/svn', svnPayload())->assertCreated();
+    $svn = svnRecord();
+
+    $response = $this->actingAs($responder)
+        ->putJson("/svn/{$svn->id}/respond", [
+            'contractor_response' => 'Guardrails installed and inspected.',
+        ])
+        ->assertOk()
+        ->assertJsonPath('contractor_response', 'Guardrails installed and inspected.')
+        ->assertJsonPath('actioned_at', null)
+        ->assertJsonPath('can_respond', true)
+        ->assertJsonPath('can_action', false);
+
+    $svn->refresh();
+
+    expect($svn->contractor_response)->toBe('Guardrails installed and inspected.')
+        ->and($svn->actioned_by)->toBeNull()
+        ->and($svn->actioned_at)->toBeNull()
+        ->and($svn->attachments()->count())->toBe(1);
+});
+
+test('the respond endpoint requires entry permission and cannot run after action', function () {
+    Storage::fake('s3');
+    $issuer = createSvnUser(['consultant_submittals_entry']);
+    $approver = createSvnUser(['consultant_submittals_entry', 'action_submittals']);
+    $viewer = createSvnUser(['view_all_submittals']);
+
+    $this->actingAs($issuer)->postJson('/svn', svnPayload())->assertCreated();
+    $svn = svnRecord();
+
+    $this->actingAs($viewer)
+        ->putJson("/svn/{$svn->id}/respond", ['contractor_response' => 'Done.'])
+        ->assertForbidden();
+
+    $this->actingAs($approver)
+        ->putJson("/svn/{$svn->id}/action", [
+            'action_taken' => 'completely',
+            'engineer_comments' => 'Accepted after re-inspection.',
+        ])
+        ->assertOk();
+
+    $this->actingAs($approver)
+        ->putJson("/svn/{$svn->id}/respond", ['contractor_response' => 'Late response.'])
+        ->assertStatus(422);
+
+    expect($svn->fresh()->contractor_response)->toBe('');
+});
+
+test('the consultant action form stamps the svn and clears on un-action', function () {
+    Storage::fake('s3');
+    $issuer = createSvnUser(['consultant_submittals_entry']);
+    $approver = createSvnUser(['consultant_submittals_entry', 'action_submittals']);
+
+    $this->actingAs($issuer)->postJson('/svn', svnPayload())->assertCreated();
+    $svn = svnRecord();
+
+    $this->actingAs($approver)
+        ->putJson("/svn/{$svn->id}/respond", [
+            'contractor_response' => 'Guardrails installed and inspected.',
+        ])
+        ->assertOk();
+
+    $response = $this->actingAs($approver)
+        ->putJson("/svn/{$svn->id}/action", [
+            'action_taken' => 'partially',
+            'engineer_comments' => 'Accepted after re-inspection.',
+        ])
+        ->assertOk()
+        ->assertJsonPath('action_taken', 'partially')
+        ->assertJsonPath('engineer_comments', 'Accepted after re-inspection.')
+        ->assertJsonPath('actioner.name', $approver->name)
+        ->assertJsonPath('can_action', false)
+        ->assertJsonPath('can_unaction', true)
+        ->assertJsonPath('can_respond', false);
+
+    $svn->refresh();
+
+    expect($svn->actioned_by)->toBe($approver->id)
+        ->and($svn->actioned_at)->not->toBeNull()
+        ->and($svn->contractor_response)->toBe('Guardrails installed and inspected.');
+
+    $this->actingAs($approver)
+        ->postJson("/svn/{$svn->id}/unaction")
+        ->assertOk()
+        ->assertJsonPath('actioned_at', null)
+        ->assertJsonPath('action_taken', null)
+        ->assertJsonPath('engineer_comments', '')
+        ->assertJsonPath('contractor_response', 'Guardrails installed and inspected.')
+        ->assertJsonPath('can_respond', true);
+
+    expect($svn->fresh()->actioned_at)->toBeNull();
+});
+
 test('updating an svn replaces the item rows and the generated pdf', function () {
     Storage::fake('s3');
     $user = createSvnUser(['consultant_submittals_entry']);
@@ -146,8 +246,6 @@ test('updating an svn replaces the item rows and the generated pdf', function ()
 
     $response = $this->actingAs($user)
         ->putJson("/svn/{$svn->id}", svnPayload([
-            'action_taken' => 'completely',
-            'engineer_comments' => 'Closed after final inspection.',
             'items' => [
                 [
                     'description' => 'Guardrails were re-installed.',
@@ -157,18 +255,16 @@ test('updating an svn replaces the item rows and the generated pdf', function ()
         ]))
         ->assertOk();
 
-    expect($response->json('action_taken'))->toBe('completely')
-        ->and(collect($response->json('items'))->pluck('description')->all())->toBe([
-            'Guardrails were re-installed.',
-        ])
+    expect(collect($response->json('items'))->pluck('description')->all())->toBe([
+        'Guardrails were re-installed.',
+    ])
         ->and($svn->attachments()->count())->toBe(1);
 
     $attachment = $svn->attachments()->sole();
 
     expect($oldPath)->toBe('attachments/svn/SVN-ARKAN-BP1-UP-2026-007.pdf')
         ->and($attachment->path)->toBe($oldPath)
-        ->and($svn->fresh()->revision)->toBe('00')
-        ->and($svn->fresh()->engineer_comments)->toBe('Closed after final inspection.');
+        ->and($svn->fresh()->revision)->toBe('00');
 });
 
 test('an svn can be regenerated and deleted', function () {
@@ -186,18 +282,6 @@ test('an svn can be regenerated and deleted', function () {
 
     expect(Submittal::query()->where('type', 'svn')->count())->toBe(0);
     Storage::disk('s3')->assertMissing($path);
-});
-
-test('the svn action endpoint is unavailable', function () {
-    Storage::fake('s3');
-    $user = createSvnUser(['consultant_submittals_entry', 'action_submittals']);
-
-    $this->actingAs($user)->postJson('/svn', svnPayload())->assertCreated();
-    $svn = svnRecord();
-
-    $this->actingAs($user)
-        ->putJson("/svn/{$svn->id}/action", [])
-        ->assertNotFound();
 });
 
 test('svn item rows are limited to the seven form rows', function () {
@@ -218,7 +302,7 @@ test('svn item rows are limited to the seven form rows', function () {
     expect(Submittal::query()->where('type', 'svn')->count())->toBe(0);
 });
 
-test('svn records are listed newest number first and without actionable flags', function () {
+test('svn records are listed newest number first with actionable flags', function () {
     Storage::fake('s3');
     $user = createSvnUser(['consultant_submittals_entry', 'action_submittals']);
 
@@ -228,7 +312,8 @@ test('svn records are listed newest number first and without actionable flags', 
     $response = $this->actingAs($user)->getJson('/svn')->assertOk();
 
     expect(collect($response->json('data'))->pluck('svn_number')->all())->toBe(['010', '002'])
-        ->and($response->json('data.0.can_action'))->toBeFalse()
+        ->and($response->json('data.0.can_respond'))->toBeTrue()
+        ->and($response->json('data.0.can_action'))->toBeTrue()
         ->and($response->json('data.0.can_revise'))->toBeFalse()
-        ->and($response->json('unactioned_count'))->toBe(0);
+        ->and($response->json('unactioned_count'))->toBe(2);
 });

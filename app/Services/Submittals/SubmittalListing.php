@@ -40,6 +40,7 @@ final class SubmittalListing
             'submittalUnactionedCounts' => $this->unactionedCounts(),
             'submittalOptions' => [$type => $schema['options'] ?? []],
             'submittalActionForms' => [$type => $this->schema->actionFormConfig($type)],
+            'submittalRespondForms' => [$type => $this->schema->respondFormConfig($type)],
         ];
     }
 

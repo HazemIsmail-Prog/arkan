@@ -117,6 +117,28 @@ class SubmittalController extends Controller
     }
 
     /**
+     * Response-stage endpoint used by the separate response form
+     * (for example the contractor's response on an SVN). Requires the
+     * type's entry permission and cannot run once the record is actioned.
+     */
+    public function respond(Request $request)
+    {
+        $definition = $this->resolver->definition($this->resolver->typeFrom($request));
+        abort_unless($definition->isRespondable(), 404);
+
+        $this->access->requireEntry($request, $definition->type);
+
+        $record = $this->resolver->findRecord($request, $definition);
+        $this->access->requireNotActioned($record, actionRoute: false);
+
+        return response()->json($this->writer->update(
+            $record,
+            $this->payload->forRespond($request, $definition, $record),
+            $definition
+        ));
+    }
+
+    /**
      * Approver-only endpoint used by the separate "Take Action" form.
      */
     public function action(Request $request)

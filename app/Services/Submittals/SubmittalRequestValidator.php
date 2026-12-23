@@ -40,6 +40,14 @@ final class SubmittalRequestValidator
     /**
      * @return array<string, mixed>
      */
+    public function forRespond(Request $request, SubmittalDefinition $definition): array
+    {
+        return $this->validate($request, $definition, 'respond');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     public function forAction(Request $request, SubmittalDefinition $definition): array
     {
         return $this->validate($request, $definition, 'action');
@@ -55,7 +63,7 @@ final class SubmittalRequestValidator
         // Description is a record-level column, not a baked template field.
         // IR already declares a top-level description in its schema, so keep
         // that rule when present.
-        if ($mode !== 'action' && ! array_key_exists('description', $rules)) {
+        if (! in_array($mode, ['action', 'respond'], true) && ! array_key_exists('description', $rules)) {
             $rules['description'] = ['nullable', 'string', 'max:2000'];
         }
 

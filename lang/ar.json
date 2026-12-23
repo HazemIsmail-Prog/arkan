@@ -197,5 +197,11 @@
     "Starting Date": "تاريخ البدء",
     "Today's Date": "تاريخ اليوم",
     "Cumulative % Completed": "نسبة الإنجاز التراكمية",
-    "Completion Date": "تاريخ الإكمال"
+    "Completion Date": "تاريخ الإكمال",
+    "Response": "الرد",
+    "Respond": "رد",
+    "Submit Response": "إرسال الرد",
+    "Contractor's Response / Confirmation of Action": "رد المقاول / تأكيد الإجراء",
+    "Action Taken": "الإجراء المتخذ",
+    "Engineer's Representative's Comments": "ملاحظات ممثل المهندس"
 }

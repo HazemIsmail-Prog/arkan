@@ -42,7 +42,7 @@ final class SubmittalItemBuilder
                     ? $item[$requestKey]
                     : ($existingRow[$key] ?? ($field['default'] ?? null));
 
-                if ($this->context($field) === SubmittalFieldContext::Action && $existingRow) {
+                if (in_array($this->context($field), [SubmittalFieldContext::Action, SubmittalFieldContext::Respond], true) && $existingRow) {
                     $incoming = $existingRow[$key] ?? ($field['default'] ?? null);
                 }
 

@@ -129,9 +129,6 @@ document.addEventListener('alpine:init', () => {
                 contract_no: '',
                 contractor: 'Unipiles Gen. Building Contracting',
                 location: '',
-                action_taken: '',
-                contractor_response: '',
-                engineer_comments: '',
                 items: this.getEmptyItems(),
             };
         },
@@ -174,7 +171,7 @@ document.addEventListener('alpine:init', () => {
         showEditFormModal(svn) {
             this.form = {
                 ...this.getEmptyForm(),
-                ...svn,
+                ...this.withoutActionFields(svn),
                 items: this.normalizeItems(svn.items),
             };
             this.clearFormErrors();

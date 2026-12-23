@@ -105,6 +105,7 @@ final class SubmittalSchema
             hasItems: $this->hasItems($type),
             approvalField: $meta['approval_field'] ?? null,
             actionField: $meta['action_field'] ?? null,
+            respondFields: $this->fieldKeys($type, SubmittalFieldContext::Respond),
             actionFields: $this->fieldKeys($type, SubmittalFieldContext::Action),
             actionItemFields: $this->itemFieldKeys($type, SubmittalFieldContext::Action),
             eagerLoad: $meta['eager_load'] ?? ['creator', 'actioner'],
@@ -130,7 +131,7 @@ final class SubmittalSchema
             }
 
             $requestKey = $field['request_key'] ?? $key;
-            $rules[$requestKey] = $this->fieldRules($field, $mode === 'action' ? false : null);
+            $rules[$requestKey] = $this->fieldRules($field, in_array($mode, ['action', 'respond'], true) ? false : null);
 
             if ($this->inputType($field) === SubmittalInputType::MultiSelect
                 && ! empty($field['options'])) {
@@ -141,15 +142,17 @@ final class SubmittalSchema
         $items = $this->itemSchema($type);
 
         if ($items) {
-            $itemRules = $mode === 'action'
-                ? $this->itemFieldKeys($type, SubmittalFieldContext::Action)
-                : array_keys($this->itemFields($type));
+            $itemRules = match ($mode) {
+                'action' => $this->itemFieldKeys($type, SubmittalFieldContext::Action),
+                'respond' => $this->itemFieldKeys($type, SubmittalFieldContext::Respond),
+                default => array_keys($this->itemFields($type)),
+            };
 
             $base = $items['required'] ?? false
                 ? ['required', 'array', 'min:1']
                 : ['nullable', 'array'];
 
-            if ($mode === 'action') {
+            if (in_array($mode, ['action', 'respond'], true)) {
                 $base = ['sometimes', 'nullable', 'array'];
             }
 
@@ -158,7 +161,7 @@ final class SubmittalSchema
             }
 
             $rules['items'] = $base;
-            $rules['items.*.id'] = $mode === 'action'
+            $rules['items.*.id'] = in_array($mode, ['action', 'respond'], true)
                 ? ['present', 'nullable', 'string', 'max:100']
                 : ['nullable', 'string', 'max:100'];
 
@@ -167,7 +170,7 @@ final class SubmittalSchema
                     continue;
                 }
 
-                $rules['items.*.'.$key] = $this->fieldRules($field, $mode === 'action' ? false : null);
+                $rules['items.*.'.$key] = $this->fieldRules($field, in_array($mode, ['action', 'respond'], true) ? false : null);
             }
         }
 
@@ -324,12 +327,25 @@ final class SubmittalSchema
                 'groups' => $this->itemGroups($type),
                 'fields' => $itemFields,
             ],
+            'respond_enabled' => $definition->isRespondable(),
             'options' => $this->options($type),
             'rules' => [
                 'all' => $this->rules($type, 'all'),
+                'respond' => $this->rules($type, 'respond'),
                 'action' => $this->rules($type, 'action'),
             ],
         ];
+    }
+
+    /**
+     * Blade metadata for the shared response-stage modal (submitted
+     * before any action; for example the contractor's response on an SVN).
+     *
+     * @return array{fields: array<string, array<string, mixed>>, item_action_options: array<string, string>, show_items: bool}
+     */
+    public function respondFormConfig(string $type): array
+    {
+        return $this->stageFormConfig($type, SubmittalFieldContext::Respond);
     }
 
     /**
@@ -339,8 +355,18 @@ final class SubmittalSchema
      */
     public function actionFormConfig(string $type): array
     {
+        return $this->stageFormConfig($type, SubmittalFieldContext::Action);
+    }
+
+    /**
+     * Shared stage-form metadata for one field context (respond/action).
+     *
+     * @return array{fields: array<string, array<string, mixed>>, item_action_options: array<string, string>, show_items: bool}
+     */
+    private function stageFormConfig(string $type, SubmittalFieldContext $context): array
+    {
         $fields = collect($this->fields($type))
-            ->filter(fn (array $field): bool => $this->context($field) === SubmittalFieldContext::Action)
+            ->filter(fn (array $field): bool => $this->context($field) === $context)
             ->mapWithKeys(function (array $field, string $key): array {
                 $requestKey = $field['request_key'] ?? $key;
 
@@ -353,14 +379,14 @@ final class SubmittalSchema
             ->all();
 
         $itemActionOptions = collect($this->itemFields($type))
-            ->filter(fn (array $field): bool => $this->context($field) === SubmittalFieldContext::Action)
+            ->filter(fn (array $field): bool => $this->context($field) === $context)
             ->flatMap(fn (array $field): array => $field['options'] ?? [])
             ->all();
 
         return [
             'fields' => $fields,
             'item_action_options' => $itemActionOptions,
-            'show_items' => $this->hasItems($type),
+            'show_items' => $itemActionOptions !== [],
         ];
     }
 
@@ -418,7 +444,15 @@ final class SubmittalSchema
             return false;
         }
 
-        return $mode !== 'action' || $context === SubmittalFieldContext::Action;
+        return match ($mode) {
+            'action' => $context === SubmittalFieldContext::Action,
+            'respond' => $context === SubmittalFieldContext::Respond,
+            // 'all' (entry create/update) historically validates every
+            // user-facing field; the entry forms simply never submit the
+            // respond/action-owned ones, and existing values are preserved
+            // when they are absent.
+            default => true,
+        };
     }
 
     /**
