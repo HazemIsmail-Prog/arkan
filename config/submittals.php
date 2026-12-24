@@ -71,4 +71,11 @@ return [
         'schema' => 'submittal-schemas.svn',
     ],
 
+    'ot' => [
+        'label' => 'OT',
+        'names' => ['en' => 'OT', 'ar' => 'طلب العمل الإضافي'],
+        'model' => Submittal::class,
+        'schema' => 'submittal-schemas.ot',
+    ],
+
 ];

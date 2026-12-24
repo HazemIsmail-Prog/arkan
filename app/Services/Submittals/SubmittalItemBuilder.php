@@ -123,6 +123,47 @@ final class SubmittalItemBuilder
         }
         unset($row);
 
+        // Grouped action stages (for example OT's assigned staff) may
+        // create new rows: append non-empty incoming rows that have no
+        // existing id, with entry-context fields at their defaults.
+        $groupField = $this->schema->itemSchema($definition->type)['group_field'] ?? 'group';
+        $itemFields = $this->schema->itemFields($definition->type);
+        $nextOrder = collect($currentItems)->max('sort_order') ?? 0;
+
+        foreach ($items as $incoming) {
+            $incomingId = $incoming['id'] ?? null;
+
+            if ($incomingId !== null && $incomingId !== '' && $existing->has((string) $incomingId)) {
+                continue;
+            }
+
+            $hasValues = collect($fields)->contains(
+                fn (string $field): bool => trim((string) ($incoming[$field] ?? '')) !== ''
+            );
+
+            if (! $hasValues) {
+                continue;
+            }
+
+            $row = [
+                'id' => (string) Str::uuid(),
+                'sort_order' => ++$nextOrder,
+            ];
+
+            foreach ($itemFields as $key => $field) {
+                $requestKey = $field['request_key'] ?? $key;
+                $row[$key] = array_key_exists($requestKey, $incoming)
+                    ? $incoming[$requestKey]
+                    : ($field['default'] ?? null);
+            }
+
+            if (array_key_exists($groupField, $incoming)) {
+                $row[$groupField] = $incoming[$groupField];
+            }
+
+            $currentItems[] = $row;
+        }
+
         $templateData['items'] = $currentItems;
     }
 

@@ -16,6 +16,58 @@
             </ul>
         </div>
 
+        @foreach ($actionItemGroups ?? [] as $group)
+            <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <flux:heading size="sm">{{ __($group['label']) }}</flux:heading>
+                    <flux:button type="button" size="sm" variant="outline" @click="addActionItem('{{ $group['key'] }}')" x-bind:disabled="actionGroupIsFull('{{ $group['key'] }}')">
+                        {{ __('Add Row') }}
+                    </flux:button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-sm">
+                        <thead>
+                            <tr>
+                                <th class="px-2 py-1 text-left">#</th>
+                                @foreach ($group['fields'] as $field)
+                                    <th class="px-2 py-1 text-left">{{ __($field['label']) }}</th>
+                                @endforeach
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="entry in actionItemsForGroup('{{ $group['key'] }}')" :key="entry.item.id || ('{{ $group['key'] }}-' + entry.index)">
+                                <tr class="align-top">
+                                    <td class="px-2 py-1" x-text="entry.index + 1"></td>
+                                    @foreach ($group['fields'] as $field)
+                                        <td class="px-2 py-1">
+                                            @if ($field['type'] === 'select')
+                                                <flux:select x-model="actionForm.items[entry.index].{{ $field['key'] }}">
+                                                    <option value="">-</option>
+                                                    @foreach ($field['options'] as $value => $optionLabel)
+                                                        <option value="{{ $value }}">{{ __($optionLabel) }}</option>
+                                                    @endforeach
+                                                </flux:select>
+                                            @elseif ($field['type'] === 'number')
+                                                <flux:input x-model="actionForm.items[entry.index].{{ $field['key'] }}" type="number" />
+                                            @else
+                                                <flux:input x-model="actionForm.items[entry.index].{{ $field['key'] }}" type="text" />
+                                            @endif
+                                            <p class="mt-1 text-xs text-red-600 dark:text-red-400" x-show="errorFor('items.' + entry.index + '.{{ $field['key'] }}')" x-text="errorFor('items.' + entry.index + '.{{ $field['key'] }}')"></p>
+                                        </td>
+                                    @endforeach
+                                    <td class="px-2 py-1">
+                                        <flux:button type="button" size="xs" variant="danger" @click="removeActionItem(entry.index)">{{ __('Remove') }}</flux:button>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="mt-1 text-xs text-red-600 dark:text-red-400" x-show="errorFor('items.{{ $group['key'] }}')" x-text="errorFor('items.{{ $group['key'] }}')"></p>
+            </div>
+        @endforeach
+
         @if (! empty($showItems))
             <flux:heading size="sm">{{ __('Items') }}</flux:heading>
             <div class="table-container">

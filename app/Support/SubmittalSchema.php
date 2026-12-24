@@ -172,6 +172,17 @@ final class SubmittalSchema
 
                 $rules['items.*.'.$key] = $this->fieldRules($field, in_array($mode, ['action', 'respond'], true) ? false : null);
             }
+
+            // Grouped stage forms must be able to say which group a row
+            // belongs to (the discriminator is a system field, so it is
+            // otherwise validated away in action/respond mode).
+            $groupField = $items['group_field'] ?? null;
+
+            if ($groupField !== null && in_array($mode, ['action', 'respond'], true)
+                && isset($this->itemFields($type)[$groupField])) {
+                $field = $this->itemFields($type)[$groupField];
+                $rules['items.*.'.$groupField] = $this->fieldRules($field, false);
+            }
         }
 
         return $rules;
@@ -328,6 +339,7 @@ final class SubmittalSchema
                 'fields' => $itemFields,
             ],
             'respond_enabled' => $definition->isRespondable(),
+            'action_item_groups' => $this->stageFormConfig($type, SubmittalFieldContext::Action)['action_item_groups'],
             'options' => $this->options($type),
             'rules' => [
                 'all' => $this->rules($type, 'all'),
@@ -383,10 +395,45 @@ final class SubmittalSchema
             ->flatMap(fn (array $field): array => $field['options'] ?? [])
             ->all();
 
+        // Grouped action items (for example OT's assigned staff) are
+        // edited as whole rows in the stage modal, unlike the single
+        // coded select column used by flat types such as TR.
+        $itemFieldsByKey = $this->itemFields($type);
+
+        $actionItemGroups = collect($this->itemGroups($type))
+            ->map(function (array $group, string $groupKey) use ($context, $itemFieldsByKey): ?array {
+                $groupFields = collect($group['fields'] ?? [])
+                    ->filter(fn (string $fieldKey): bool => isset($itemFieldsByKey[$fieldKey])
+                        && $this->context($itemFieldsByKey[$fieldKey]) === $context)
+                    ->map(fn (string $fieldKey): array => [
+                        'key' => $itemFieldsByKey[$fieldKey]['request_key'] ?? $fieldKey,
+                        'label' => $this->labelText($itemFieldsByKey[$fieldKey]['label'] ?? null, $fieldKey),
+                        'type' => $this->inputType($itemFieldsByKey[$fieldKey])->value,
+                        'options' => $itemFieldsByKey[$fieldKey]['options'] ?? [],
+                    ])
+                    ->values()
+                    ->all();
+
+                if ($groupFields === []) {
+                    return null;
+                }
+
+                return [
+                    'key' => $groupKey,
+                    'label' => $group['label']['en'] ?? $groupKey,
+                    'max' => (int) ($group['max'] ?? 0),
+                    'fields' => $groupFields,
+                ];
+            })
+            ->filter()
+            ->values()
+            ->all();
+
         return [
             'fields' => $fields,
             'item_action_options' => $itemActionOptions,
             'show_items' => $itemActionOptions !== [],
+            'action_item_groups' => $actionItemGroups,
         ];
     }
 

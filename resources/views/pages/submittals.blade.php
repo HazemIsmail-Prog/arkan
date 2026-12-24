@@ -21,6 +21,7 @@
             'dr' => ['label' => __('DR'), 'panel' => 'dr-tab-panel', 'heading' => __("Contractor's Daily Report")],
             'ncr' => ['label' => __('NCR'), 'panel' => 'ncr-tab-panel', 'heading' => __('Non-Conformance Report')],
             'svn' => ['label' => __('SVN'), 'panel' => 'svn-tab-panel', 'heading' => __('Safety, Health, and Environment Violation Notice')],
+            'ot' => ['label' => __('OT'), 'panel' => 'ot-tab-panel', 'heading' => __("Contractor's Request to Work Outside Normal Working Hours")],
         ];
     @endphp
     <script>
@@ -75,6 +76,7 @@
                         @elseif($activeType === 'dr') x-data="drComponent()"
                         @elseif($activeType === 'ncr') x-data="ncrComponent()"
                         @elseif($activeType === 'svn') x-data="svnComponent()"
+                        @elseif($activeType === 'ot') x-data="otComponent()"
                         @endif
                         x-on:attachment-updated.window="handleAttachmentUpdatedEvent"
                         x-on:attachment-added.window="handleAttachmentAddedEvent"
@@ -94,6 +96,7 @@
                                 'label' => $activeLabel,
                                 'showItems' => $submittalActionForms[$activeType]['show_items'],
                                 'itemActionOptions' => $submittalActionForms[$activeType]['item_action_options'],
+                                'actionItemGroups' => $submittalActionForms[$activeType]['action_item_groups'] ?? [],
                                 'fields' => $submittalActionForms[$activeType]['fields'],
                             ])
                         @endif
@@ -257,6 +260,26 @@
                                             </tr>
                                             <tr>
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.ncr_number" /></th>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
+                                                <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
+                                                <th></th>
+                                                <th></th>
+                                                <th>
+                                                    <label class="inline-flex items-center gap-2 text-xs font-normal text-zinc-600 dark:text-zinc-300">
+                                                        <input type="checkbox" x-model="filters.unactioned_only" class="rounded border-zinc-300 text-blue-600 shadow-sm focus:ring-blue-500 dark:border-zinc-600 dark:bg-zinc-300">
+                                                        <span>{{ __('Unactioned only') }}</span>
+                                                    </label>
+                                                </th>
+                                                <th><flux:button variant="outline" @click="clearFilters">{{ __('Clear Filters') }}</flux:button></th>
+                                            </tr>
+                                        @elseif($activeType === 'ot')
+                                            <tr>
+                                                <th>{{ __('OT #') }}</th><th>{{ __('Rev') }}</th><th>{{ __('Date') }}</th>
+                                                <th>{{ __('Description') }}</th>
+                                                <th>{{ __('Created By') }}</th><th>{{ __('Actioned By') }}</th><th></th>
+                                            </tr>
+                                            <tr>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.ot_number" /></th>
                                                 <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
                                                 <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
                                                 <th></th>
@@ -577,6 +600,49 @@
                                                             </template>
                                                             <div class="flex gap-1 justify-end items-center">
                                                                 @include('includes.submittal-row-actions', ['record' => 'ncr', 'onRevise' => 'showRevisionFormModal(ncr)', 'onRespond' => 'showRespondFormModal(ncr)', 'onEdit' => 'showEditFormModal(ncr)', 'onDelete' => 'deleteNcr(ncr)', 'deleting' => 'deleting === ncr.id'])
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        @elseif($activeType === 'ot')
+                                            <template x-if="ots.length === 0"><tr><td colspan="7" class="text-center text-gray-400 py-8">{{ __('No OTs found.') }}</td></tr></template>
+                                            <template x-for="ot in ots" :key="ot.id + getLastUpdatedAttachment(ot)">
+                                                <tr>
+                                                    <td class="whitespace-nowrap" x-text="ot.display_number"></td>
+                                                    <td x-text="ot.revision"></td>
+                                                    <td class="whitespace-nowrap" x-text="formatDate(ot.date)"></td>
+                                                    <td class="align-top whitespace-pre-line" x-text="ot.description || '—'"></td>
+                                                    <td class="align-top">
+                                                        <div class="min-w-44 py-1">
+                                                            <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="ot.creator?.name || '—'"></div>
+                                                            <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500" x-text="ot.creator?.company_name || ''"></div>
+                                                            <div class="mt-2 flex flex-col text-xs text-zinc-500 dark:text-zinc-400">
+                                                                <span class="font-medium text-zinc-600 dark:text-zinc-300" x-text="formatDateOnly(ot.created_at)"></span>
+                                                                <span x-text="formatTimeOnly(ot.created_at)"></span>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td class="align-top">
+                                                        <div class="min-w-44 py-1">
+                                                            <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="ot.actioner?.name || '—'"></div>
+                                                            <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500" x-text="ot.actioner?.company_name || ''"></div>
+                                                            <div class="mt-2 flex flex-col text-xs" x-show="ot.actioned_at">
+                                                                <span class="font-medium text-emerald-700 dark:text-emerald-300" x-text="formatDateOnly(ot.actioned_at)"></span>
+                                                                <span class="text-zinc-500 dark:text-zinc-400" x-text="formatTimeOnly(ot.actioned_at)"></span>
+                                                            </div>
+                                                            <span class="mt-2 inline-flex w-fit items-center rounded-full px-2.5 py-1 text-xs font-medium" :class="window.submittalStatusClass('ot', ot)" x-text="window.submittalStatusLabel('ot', ot)"></span>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <div class="flex flex-col items-end gap-2">
+                                                            <template x-if="ot.can_view_attachment">
+                                                                <div x-data="{ attachable: ot, attachable_type: 'submittal' }">
+                                                                    @include('includes.attachments-list')
+                                                                </div>
+                                                            </template>
+                                                            <div class="flex gap-1 justify-end items-center">
+                                                                @include('includes.submittal-row-actions', ['record' => 'ot', 'onRevise' => 'showRevisionFormModal(ot)', 'onEdit' => 'showEditFormModal(ot)', 'onDelete' => 'deleteOt(ot)', 'deleting' => 'deleting === ot.id'])
                                                             </div>
                                                         </div>
                                                     </td>

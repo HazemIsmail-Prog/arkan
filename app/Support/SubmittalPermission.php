@@ -6,7 +6,7 @@ namespace App\Support;
  * Global permissions shared by every submittal type.
  *
  * Data entry is split by family: contractor-issued types (TR, IR, RFSSA,
- * RFSA, MIR, DR) and consultant-issued types (NCR, SVN) each have their
+ * RFSA, MIR, DR, OT) and consultant-issued types (NCR, SVN) each have their
  * own entry permission.
  */
 final class SubmittalPermission
@@ -18,7 +18,7 @@ final class SubmittalPermission
     public const CONSULTANT_ENTRY = 'consultant_submittals_entry';
 
     /** @var array<int, string> */
-    public const CONTRACTOR_TYPES = ['tr', 'ir', 'rfssa', 'rfsa', 'mir', 'dr'];
+    public const CONTRACTOR_TYPES = ['tr', 'ir', 'rfssa', 'rfsa', 'mir', 'dr', 'ot'];
 
     /** @var array<int, string> */
     public const CONSULTANT_TYPES = ['ncr', 'svn'];

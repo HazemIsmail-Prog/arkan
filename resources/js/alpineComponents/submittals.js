@@ -107,6 +107,8 @@ window.submittalRespondItemFieldsFor = (type) => {
     return fields.filter((field) => field.context === 'respond').map((field) => field.key);
 };
 
+window.submittalActionItemGroupsFor = (type) => window.submittalSchemas?.[type]?.action_item_groups || [];
+
 window.submittalItemDisplayFieldsFor = (type) => {
     const fields = window.submittalSchemaFor(type).items?.fields || [];
 
@@ -359,6 +361,44 @@ window.submittalActionMixin = (type, listName) => ({
             });
     },
 
+    // Grouped action-item helpers for types whose action stage edits
+    // whole item groups (for example OT's assigned staff).
+    actionItemsForGroup(group) {
+        return (Array.isArray(this.actionForm.items) ? this.actionForm.items : [])
+            .map((item, index) => ({ item, index }))
+            .filter((entry) => (entry.item?.group || '') === group);
+    },
+
+    addActionItem(group) {
+        if (! Array.isArray(this.actionForm.items)) {
+            this.actionForm.items = [];
+        }
+
+        const row = { id: null, group };
+        const groups = window.submittalActionItemGroupsFor?.(type) || [];
+
+        (groups.find((candidate) => candidate.key === group)?.fields || []).forEach((field) => {
+            row[field.key] = '';
+        });
+
+        this.actionForm.items.push(row);
+    },
+
+    removeActionItem(index) {
+        if (! Array.isArray(this.actionForm.items)) {
+            return;
+        }
+
+        this.actionForm.items.splice(index, 1);
+    },
+
+    actionGroupIsFull(group) {
+        const groups = window.submittalActionItemGroupsFor?.(type) || [];
+        const max = Number(groups.find((candidate) => candidate.key === group)?.max || 0);
+
+        return max > 0 && this.actionItemsForGroup(group).length >= max;
+    },
+
     showActionFormModal(record) {
         if (! window.canTakeSubmittalsAction) {
             return;
@@ -375,8 +415,10 @@ window.submittalActionMixin = (type, listName) => ({
         const displayFields = window.submittalItemDisplayFieldsFor(type);
 
         if (itemFields.length) {
+            const grouped = window.submittalActionItemGroupsFor(type);
+
             actionForm.items = (record.items || []).map((item) => {
-                const row = { id: item.id };
+                const row = { id: item.id, group: item.group || '' };
 
                 displayFields.forEach((field) => {
                     row[field] = item[field] ?? '';
@@ -387,6 +429,23 @@ window.submittalActionMixin = (type, listName) => ({
                 });
 
                 return row;
+            });
+
+            // Seed empty slots for grouped action items so approvers can
+            // fill every printed row without adding rows first.
+            grouped.forEach((group) => {
+                const existing = actionForm.items.filter((item) => item.group === group.key).length;
+                const target = Math.max(existing, group.max || existing);
+
+                for (let index = existing; index < target; index += 1) {
+                    const row = { id: null, group: group.key };
+
+                    group.fields.forEach((field) => {
+                        row[field.key] = '';
+                    });
+
+                    actionForm.items.push(row);
+                }
             });
         }
 

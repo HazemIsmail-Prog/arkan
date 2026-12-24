@@ -161,6 +161,8 @@ The Contractor's Daily Report (`dr`) is a single type covering all five sheets o
 
 `ncr` and `svn` split their response sections across the respond and action stages above (contractor response in the respond form; action taken and engineer comments in the standard action form), and draw the `Completely`/`Partially`/`None` checkbox from the schema `marks` geometry on the exported PDF; their creator signatures fill the initial Engineer’s Rep. blocks and the actioners’ signatures fill the final Engineer’s Rep. blocks, while the Contractor’s PM. and “Received by …” blocks stay blank for manual signing.
 
+`ot` (Contractor's Request to Work Outside Normal Working Hours) is a contractor type whose approval stage carries grouped action items: the Engineer’s Representative sets Permission Approved (Yes/No tick), comments, and the assigned-staff overtime rows (Position No., Position, Name, From, To, Hours) in the standard action form; grouped action items are created by the action endpoint and cleared by un-action (`stageFormConfig()` exposes them as `action_item_groups`).
+
 `svn` uses the repeatable row machinery for its seven item-description rows. Row columns can read a different item key through `source` and only draw for a matching code through `when` plus `mark`, which is how the selected `A`/`B`/`C` action code produces a tick in the correct column. Row geometry accepts either one height or a list of per-row heights when the form's rows are uneven.
 
 
