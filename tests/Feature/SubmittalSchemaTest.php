@@ -25,6 +25,14 @@ test('submittal definitions are typed and schema-derived', function () {
         ->and($definition->eagerLoads())->toContain('actioner');
 });
 
+test('contract number defaults to 2401260 for every submittal type', function () {
+    foreach (array_keys(config('submittals', [])) as $type) {
+        $defaults = app(SubmittalSchema::class)->templateDefaults($type);
+
+        expect($defaults['contract_no'] ?? null)->toBe('2401260', $type);
+    }
+});
+
 test('template data defaults stay flat and schema-owned', function () {
     $defaults = app(SubmittalSchema::class)->templateDefaults('tr');
 

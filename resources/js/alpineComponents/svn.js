@@ -126,7 +126,7 @@ document.addEventListener('alpine:init', () => {
                 description: '',
                 project_title: 'Arkan SSA Seaside Pro- Bid Pack - 01 Enabling Works',
                 engineer: 'Pace',
-                contract_no: '',
+                contract_no: '2401260',
                 contractor: 'Unipiles Gen. Building Contracting',
                 location: '',
                 items: this.getEmptyItems(),

@@ -115,7 +115,7 @@ return [
             'context' => 'entry',
             'input_type' => 'text',
             'required' => false,
-            'default' => '',
+            'default' => '2401260',
             'request_key' => 'contract_no',
             'storage' => [
                 'kind' => 'template_data',
