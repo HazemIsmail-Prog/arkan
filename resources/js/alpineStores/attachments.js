@@ -14,6 +14,7 @@ document.addEventListener('alpine:init', () => {
                 expires_at: null,
                 notify_before: null,
                 file: null,
+                files: [],
                 is_confidential: false,
                 is_actioned: false,
                 visible_to_all: true,
@@ -33,8 +34,10 @@ document.addEventListener('alpine:init', () => {
         },
 
         handleFileSelect(event) {
-            Alpine.store('attachments').form.file = event.target.files[0];
-            const fileName = event.target.files[0]?.name;
+            const selected = Array.from(event.target.files || []);
+            Alpine.store('attachments').form.files = selected;
+            Alpine.store('attachments').form.file = selected[0] || null;
+            const fileName = selected[0]?.name;
             Alpine.store('attachments').form.description_en = fileName?.substring(0, fileName.lastIndexOf('.')) || fileName;
             Alpine.store('attachments').form.description_ar = fileName?.substring(0, fileName.lastIndexOf('.')) || fileName;
         },
@@ -70,9 +73,14 @@ document.addEventListener('alpine:init', () => {
         appendVisibility(formData) {
             const form = Alpine.store('attachments').form;
 
-            formData.append('visible_to_all', form.visible_to_all ? 1 : 0);
+            // Callers that bypass the modal (for example Project Settings,
+            // which only sets attachable_type/id) leave visible_to_all
+            // unset; treat that as the default "visible to all".
+            const visibleToAll = form.visible_to_all == null ? true : Boolean(form.visible_to_all);
 
-            if (form.visible_to_all) {
+            formData.append('visible_to_all', visibleToAll ? 1 : 0);
+
+            if (visibleToAll) {
                 return;
             }
 
@@ -81,40 +89,68 @@ document.addEventListener('alpine:init', () => {
             });
         },
 
-        storeAttachment() {
-            Alpine.store('attachments').submitting = true;
-            const formData = new FormData();
-            formData.append('description_ar', Alpine.store('attachments').form.description_ar);
-            formData.append('description_en', Alpine.store('attachments').form.description_en);
-            if (Alpine.store('attachments').form.expires_at) {
-                formData.append('expires_at', Alpine.store('attachments').form.expires_at);
+        async storeAttachment() {
+            const store = Alpine.store('attachments');
+            const form = store.form;
+            const files = form.files?.length ? form.files : (form.file ? [form.file] : []);
+
+            if (!files.length) {
+                return;
             }
-            if (Alpine.store('attachments').form.notify_before) {
-                formData.append('notify_before', Alpine.store('attachments').form.notify_before);
-            }
-            formData.append('file', Alpine.store('attachments').form.file);
-            formData.append('attachable_type', Alpine.store('attachments').form.attachable_type);
-            formData.append('attachable_id', Alpine.store('attachments').form.attachable_id);
-            formData.append('is_confidential', Alpine.store('attachments').form.is_confidential ? 1 : 0);
-            formData.append('is_actioned', Alpine.store('attachments').form.is_actioned ? 1 : 0);
-            Alpine.store('attachments').appendVisibility(formData);
-            axios.post('/attachments', formData, {
-                headers: {
-                    'Content-Type': 'multipart/form-data'
+
+            store.submitting = true;
+            const uploaded = [];
+
+            try {
+                // Upload sequentially so each file is stored as its own
+                // attachment (the endpoint accepts a single file).
+                for (const file of files) {
+                    const formData = new FormData();
+                    // With multiple files each keeps its own filename as
+                    // description; a single upload uses the form values.
+                    const baseName = file.name?.substring(0, file.name.lastIndexOf('.')) || file.name;
+                    const multiple = files.length > 1;
+                    formData.append('description_ar', multiple ? baseName : form.description_ar);
+                    formData.append('description_en', multiple ? baseName : form.description_en);
+                    if (form.expires_at) {
+                        formData.append('expires_at', form.expires_at);
+                    }
+                    if (form.notify_before) {
+                        formData.append('notify_before', form.notify_before);
+                    }
+                    formData.append('file', file);
+                    formData.append('attachable_type', form.attachable_type);
+                    formData.append('attachable_id', form.attachable_id);
+                    formData.append('is_confidential', form.is_confidential ? 1 : 0);
+                    formData.append('is_actioned', form.is_actioned ? 1 : 0);
+                    store.appendVisibility(formData);
+                    try {
+                        const response = await axios.post('/attachments', formData, {
+                            headers: {
+                                'Content-Type': 'multipart/form-data'
+                            }
+                        });
+                        uploaded.push(response.data);
+                    } catch (error) {
+                        console.error(error);
+                    }
                 }
-            })
-            .then(response => {
-                const fileInput = document.getElementById('fileInput');
-                if (fileInput) fileInput.value = null;
-                window.dispatchEvent(new CustomEvent('attachment-added', { detail: response.data }));
-                Flux.modal('attachment-form-modal').close();
-            })
-            .catch(error => {
-                console.error(error);
-            })
-            .finally(() => {
-                Alpine.store('attachments').submitting = false;
+            } finally {
+                store.submitting = false;
+            }
+
+            if (!uploaded.length) {
+                return;
+            }
+
+            const fileInput = document.getElementById('fileInput');
+            if (fileInput) fileInput.value = null;
+            store.form.files = [];
+            store.form.file = null;
+            uploaded.forEach((attachment) => {
+                window.dispatchEvent(new CustomEvent('attachment-added', { detail: attachment }));
             });
+            Flux.modal('attachment-form-modal').close();
         },
 
         updateAttachment() {

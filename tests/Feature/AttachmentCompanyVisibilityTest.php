@@ -164,6 +164,69 @@ test('a restricted attachment cannot be downloaded by another company', function
     $this->actingAs($userB)->get($url)->assertOk();
 });
 
+test('simple uploads without visibility fields default to all companies', function () {
+    Storage::fake('s3');
+    $company = attachmentVisibilityCompany('Settings Company');
+    $user = attachmentVisibilityUser($company);
+
+    $this->actingAs($user)
+        ->post('/attachments', [
+            'description_en' => 'Project logo',
+            'description_ar' => 'Project logo',
+            'file' => UploadedFile::fake()->image('logo.png'),
+            'attachable_type' => 'setting',
+            'attachable_id' => 1,
+            // Mirrors the Project Settings uploader, which does not send
+            // any visibility fields.
+        ])
+        ->assertOk()
+        ->assertJsonPath('visible_companies', null);
+
+    expect(Attachment::query()->sole()->visible_companies)->toBeNull();
+});
+
+test('project settings uploads do not require visible companies', function () {
+    Storage::fake('s3');
+    $company = attachmentVisibilityCompany('Settings Company');
+    $user = attachmentVisibilityUser($company);
+
+    // The old Project Settings uploader sent visible_to_all=0 with no
+    // companies selected, which used to fail validation.
+    $this->actingAs($user)
+        ->post('/attachments', [
+            'description_en' => 'Project logo',
+            'description_ar' => 'Project logo',
+            'file' => UploadedFile::fake()->image('logo.png'),
+            'attachable_type' => 'setting',
+            'attachable_id' => 1,
+            'visible_to_all' => 0,
+        ])
+        ->assertOk()
+        ->assertJsonPath('visible_companies', null);
+
+    expect(Attachment::query()->sole()->visible_companies)->toBeNull();
+});
+
+test('restricted attachments still require at least one company', function () {
+    Storage::fake('s3');
+    $company = attachmentVisibilityCompany('Settings Company');
+    $user = attachmentVisibilityUser($company);
+
+    $this->actingAs($user)
+        ->postJson('/attachments', [
+            'description_en' => 'Restricted file',
+            'description_ar' => 'Restricted file',
+            'file' => UploadedFile::fake()->create('scope.pdf', 8, 'application/pdf'),
+            'attachable_type' => 'submittal',
+            'attachable_id' => 1,
+            'visible_to_all' => 0,
+        ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('visible_companies');
+
+    expect(Attachment::query()->count())->toBe(0);
+});
+
 test('the attachment form lists companies for visibility', function () {
     $company = attachmentVisibilityCompany('Visible Company');
     $user = attachmentVisibilityUser($company, ['view_all_submittals']);

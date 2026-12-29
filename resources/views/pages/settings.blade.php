@@ -38,9 +38,12 @@
                         </div>
                     </template>
                     <div class="flex items-center justify-between">
-                        <flux:input id="fileInput" x-on:change="$store.attachments.handleFileSelect" type="file" />                
+                        <flux:input id="fileInput" x-on:change="$store.attachments.handleFileSelect" type="file" multiple accept="image/*" />
                         <flux:button type="submit" variant="primary" x-bind:disabled="$store.attachments.submitting">{{ __('Upload') }}</flux:button>
                     </div>
+                    <template x-if="$store.attachments.form.files && $store.attachments.form.files.length > 0">
+                        <span class="text-sm text-zinc-500" x-text="$store.attachments.form.files.length + ' {{ __('image(s) selected') }}'"></span>
+                    </template>
                 </form>
             </div>
 

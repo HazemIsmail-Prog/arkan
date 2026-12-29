@@ -126,10 +126,19 @@ class AttachmentController extends Controller
      */
     private function withVisibility(Request $request, array $validated): array
     {
-        $visibleToAll = filter_var(
-            $request->input('visible_to_all', true),
-            FILTER_VALIDATE_BOOLEAN
-        );
+        // Simple uploaders (for example Project Settings images) never send
+        // visibility fields; absent means visible to all companies.
+        $visibleToAll = $request->filled('visible_to_all')
+            ? filter_var($request->input('visible_to_all'), FILTER_VALIDATE_BOOLEAN)
+            : true;
+
+        // Project Settings images are not company-scoped attachments: the
+        // settings page has no company picker, so never require companies
+        // for them (stale clients may still send visible_to_all=0).
+        $attachableType = $validated['attachable_type'] ?? $request->input('attachable_type');
+        if ($attachableType === 'setting') {
+            $visibleToAll = true;
+        }
 
         $companyIds = collect($request->input('visible_companies', []))
             ->map(fn ($id): int => (int) $id)
