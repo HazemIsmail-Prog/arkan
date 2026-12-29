@@ -13,7 +13,8 @@ final class SubmittalTemplateDataBuilder
 {
     public function __construct(
         private readonly SubmittalSchema $schema,
-        private readonly SubmittalItemBuilder $items
+        private readonly SubmittalItemBuilder $items,
+        private readonly SubmittalTotalsBuilder $totals,
     ) {}
 
     /**
@@ -33,7 +34,7 @@ final class SubmittalTemplateDataBuilder
             $templateData = $this->items->applyTotals($templateData, $definition);
         }
 
-        return $templateData;
+        return $this->totals->apply($templateData, $definition);
     }
 
     /**

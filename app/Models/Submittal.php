@@ -72,7 +72,23 @@ class Submittal extends Model
         }
 
         if (is_array($templateData) && array_key_exists($key, $templateData)) {
-            return $this->unwrapTemplateValue($templateData[$key]);
+            $collapsed = $this->unwrapTemplateValue($templateData[$key]);
+
+            if ($collapsed !== null && $collapsed !== ''
+                || ! (array_key_exists($key.'_kd', $templateData) || array_key_exists($key.'_fils', $templateData))) {
+                return $collapsed;
+            }
+        }
+
+        // Legacy CPA KD/Fils pairs collapsed into single decimal fields.
+        if (is_array($templateData) && (array_key_exists($key.'_kd', $templateData) || array_key_exists($key.'_fils', $templateData))) {
+            $kd = $templateData[$key.'_kd'] ?? null;
+            $fils = $templateData[$key.'_fils'] ?? null;
+            $totalFils = (int) round(((float) ($kd ?? 0)) * 1000) + (int) round((float) ($fils ?? 0));
+            $sign = $totalFils < 0 ? '-' : '';
+            $absolute = abs($totalFils);
+
+            return $sign.intdiv($absolute, 1000).'.'.str_pad((string) ($absolute % 1000), 3, '0', STR_PAD_LEFT);
         }
 
         return $value;
@@ -91,6 +107,33 @@ class Submittal extends Model
             }
 
             $array[$key] = $this->unwrapTemplateValue($value);
+        }
+
+        // Legacy CPA records stored KD/Fils pairs; expose them under the
+        // collapsed single-decimal keys so edit forms show their amounts.
+        foreach (array_keys($templateData) as $key) {
+            if (! str_ends_with($key, '_kd')) {
+                continue;
+            }
+
+            $base = substr($key, 0, -3);
+
+            if (array_key_exists($base, $array) && $array[$base] !== null && $array[$base] !== '') {
+                continue;
+            }
+
+            $kd = $array[$key] ?? null;
+            $fils = $array[$base.'_fils'] ?? null;
+
+            if ($kd === null && $fils === null) {
+                continue;
+            }
+
+            $totalFils = (int) round(((float) ($kd ?? 0)) * 1000) + (int) round((float) ($fils ?? 0));
+            $sign = $totalFils < 0 ? '-' : '';
+            $absolute = abs($totalFils);
+
+            $array[$base] = $sign.intdiv($absolute, 1000).'.'.str_pad((string) ($absolute % 1000), 3, '0', STR_PAD_LEFT);
         }
 
         if (array_key_exists('number', $array)) {

@@ -80,7 +80,7 @@
                             <p class="mt-1 text-xs text-red-600 dark:text-red-400" x-show="errorFor('{{ $key }}')" x-text="errorFor('{{ $key }}')"></p>
                         </flux:field>
                     @else
-                        <flux:input x-model="form.{{ $key }}" type="{{ $inputType === 'date' ? 'date' : ($inputType === 'number' ? 'number' : 'text') }}" label="{{ $labelText }}" :required="$field['required']" />
+                        <flux:input x-model="form.{{ $key }}" type="{{ $inputType === 'date' ? 'date' : ($inputType === 'number' ? 'number' : 'text') }}" step="{{ $inputType === 'number' ? '0.001' : '1' }}" label="{{ $labelText }}" :required="$field['required']" />
                         <p class="mt-1 text-xs text-red-600 dark:text-red-400" x-show="errorFor('{{ $key }}')" x-text="errorFor('{{ $key }}')"></p>
                     @endif
                 </div>
@@ -135,7 +135,7 @@
                                                         @endforeach
                                                     </flux:select>
                                                 @else
-                                                    <flux:input x-model="entry.item.{{ $key }}" type="{{ $inputType === 'number' ? 'number' : ($inputType === 'date' ? 'date' : 'text') }}" />
+                                                    <flux:input x-model="entry.item.{{ $key }}" type="{{ $inputType === 'number' ? 'number' : ($inputType === 'date' ? 'date' : 'text') }}" step="{{ $inputType === 'number' ? '0.001' : '1' }}" />
                                                 @endif
                                                 <p class="mt-1 text-xs text-red-600 dark:text-red-400" x-show="errorFor('items.' + entry.index + '.{{ $key }}')" x-text="errorFor('items.' + entry.index + '.{{ $key }}')"></p>
                                             </td>
@@ -189,7 +189,7 @@
                                                 @endforeach
                                             </flux:select>
                                         @else
-                                            <flux:input x-model="form.items[index].{{ $key }}" type="{{ $inputType === 'number' ? 'number' : ($inputType === 'date' ? 'date' : 'text') }}" />
+                                            <flux:input x-model="form.items[index].{{ $key }}" type="{{ $inputType === 'number' ? 'number' : ($inputType === 'date' ? 'date' : 'text') }}" step="{{ $inputType === 'number' ? '0.001' : '1' }}" />
                                         @endif
                                         <p class="mt-1 text-xs text-red-600 dark:text-red-400" x-show="errorFor('items.' + index + '.{{ $key }}')" x-text="errorFor('items.' + index + '.{{ $key }}')"></p>
                                     </td>

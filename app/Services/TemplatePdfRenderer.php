@@ -65,6 +65,9 @@ class TemplatePdfRenderer
         $data = [
             'fields' => [],
             'centered' => $config['centered'] ?? [],
+            'right_align' => $config['right_align'] ?? [],
+            'money_fields' => $config['money_fields'] ?? [],
+            'shrink' => $config['shrink'] ?? [],
             'small_font' => $config['small_font'] ?? [],
             'font_size' => $config['font_size'] ?? 9,
             'small_font_size' => $config['small_font_size'] ?? 8,
@@ -167,8 +170,26 @@ class TemplatePdfRenderer
                 ? (float) $data['small_font_size']
                 : (float) $data['font_size'];
 
+            $align = in_array($key, $data['centered'], true)
+                ? 'C'
+                : (in_array($key, $data['right_align'], true) ? 'R' : 'L');
+
+            $value = $this->resolveValue($model, $valueMap[$key], $definition);
+
+            // Money field: stored as fils, printed as one KD.Fils amount
+            // (for example CPA's amount columns).
+            $isMoney = in_array($key, $data['money_fields'], true);
+
+            if ($isMoney) {
+                $value = $this->formatFils($value);
+            } elseif ($align === 'R' && is_numeric($value)) {
+                $value = number_format((float) $value, 0);
+            }
+
             $source = $valueMap[$key];
-            $isNumber = $source === $definition->numberField;
+            $isNumber = $source === $definition->numberField
+                || $isMoney
+                || in_array($key, $data['shrink'] ?? [], true);
 
             $this->drawCell(
                 $pdf,
@@ -176,14 +197,32 @@ class TemplatePdfRenderer
                 $box['y'],
                 $box['w'],
                 $box['h'],
-                $this->resolveValue($model, $source, $definition),
+                $value,
                 $fontSize,
-                in_array($key, $data['centered'], true) ? 'C' : 'L',
+                $align,
                 (bool) ($box['fill'] ?? false),
                 $isNumber,
                 (string) ($box['valign'] ?? 'M')
             );
         }
+    }
+
+    /**
+     * Format a KD.Fils decimal amount for print (Fils are thousandths of
+     * a KD): KD with thousands separators, a dot, then Fils zero-padded
+     * to three digits (12.012 -> "12.012", 13500.75 -> "13,500.750").
+     */
+    private function formatFils(mixed $value): string
+    {
+        if ($value === null || trim((string) $value) === '') {
+            return '';
+        }
+
+        $totalFils = (int) round(((float) $value) * 1000);
+        $sign = $totalFils < 0 ? '-' : '';
+        $absolute = abs($totalFils);
+
+        return $sign.number_format(intdiv($absolute, 1000), 0).'.'.str_pad((string) ($absolute % 1000), 3, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -446,7 +485,7 @@ class TemplatePdfRenderer
             // Long document numbers should stay on a single line inside their
             // box instead of wrapping or spilling into the template border.
             // Keep a little room for TCPDF's hyphen break calculations.
-            $available = max(1.0, ($w - 3.0) * 0.9);
+            $available = max(1.0, ($w - 6.0) * 0.85);
             $textWidth = $pdf->GetStringWidth($text);
 
             if ($textWidth > $available) {

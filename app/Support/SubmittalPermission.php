@@ -18,7 +18,7 @@ final class SubmittalPermission
     public const CONSULTANT_ENTRY = 'consultant_submittals_entry';
 
     /** @var array<int, string> */
-    public const CONTRACTOR_TYPES = ['tr', 'ir', 'rfssa', 'rfsa', 'mir', 'dr', 'ot'];
+    public const CONTRACTOR_TYPES = ['tr', 'ir', 'rfssa', 'rfsa', 'mir', 'dr', 'ot', 'cpa'];
 
     /** @var array<int, string> */
     public const CONSULTANT_TYPES = ['ncr', 'svn'];

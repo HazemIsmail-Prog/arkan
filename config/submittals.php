@@ -78,4 +78,11 @@ return [
         'schema' => 'submittal-schemas.ot',
     ],
 
+    'cpa' => [
+        'label' => 'CPA',
+        'names' => ['en' => 'CPA', 'ar' => 'طلب الدفع للمقاول'],
+        'model' => Submittal::class,
+        'schema' => 'submittal-schemas.cpa',
+    ],
+
 ];
