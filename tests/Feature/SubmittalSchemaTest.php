@@ -27,6 +27,11 @@ test('submittal definitions are typed and schema-derived', function () {
 
 test('contract number defaults to 2401260 for every submittal type', function () {
     foreach (array_keys(config('submittals', [])) as $type) {
+        // HSE identifies the project by Project No. instead of Contract No.
+        if ($type === 'hse') {
+            continue;
+        }
+
         $defaults = app(SubmittalSchema::class)->templateDefaults($type);
 
         expect($defaults['contract_no'] ?? null)->toBe('2401260', $type);

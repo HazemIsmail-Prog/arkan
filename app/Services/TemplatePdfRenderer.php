@@ -67,6 +67,7 @@ class TemplatePdfRenderer
             'centered' => $config['centered'] ?? [],
             'right_align' => $config['right_align'] ?? [],
             'money_fields' => $config['money_fields'] ?? [],
+            'month_columns' => $config['month_columns'] ?? null,
             'shrink' => $config['shrink'] ?? [],
             'small_font' => $config['small_font'] ?? [],
             'font_size' => $config['font_size'] ?? 9,
@@ -93,7 +94,7 @@ class TemplatePdfRenderer
         $pdf->AddPage();
 
         $pdf->setSourceFile($config['template']);
-        $pageId = $pdf->importPage(1, '/MediaBox');
+        $pageId = $pdf->importPage((int) ($config['template_page'] ?? 1), '/MediaBox');
         $templateSize = $pdf->getTemplateSize($pageId);
         $pdf->useImportedPage(
             $pageId,
@@ -191,9 +192,19 @@ class TemplatePdfRenderer
                 || $isMoney
                 || in_array($key, $data['shrink'] ?? [], true);
 
+            $x = (float) $box['x'];
+
+            // Monthly grids (for example HSE): shift monthly value cells
+            // into the column selected by the record's month field.
+            if ($data['month_columns'] && in_array($key, $data['month_columns']['fields'] ?? [], true)) {
+                $month = (string) data_get($model, $data['month_columns']['attribute'] ?? 'month');
+                $columns = $data['month_columns']['columns'] ?? [];
+                $x += (float) ($columns[$month]['x'] ?? $columns['jan']['x'] ?? 0);
+            }
+
             $this->drawCell(
                 $pdf,
-                $box['x'],
+                $x,
                 $box['y'],
                 $box['w'],
                 $box['h'],

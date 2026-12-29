@@ -85,4 +85,11 @@ return [
         'schema' => 'submittal-schemas.cpa',
     ],
 
+    'hse' => [
+        'label' => 'HSE',
+        'names' => ['en' => 'HSE', 'ar' => 'تقرير إحصائيات السلامة والصحة والبيئة الشهري'],
+        'model' => Submittal::class,
+        'schema' => 'submittal-schemas.hse',
+    ],
+
 ];

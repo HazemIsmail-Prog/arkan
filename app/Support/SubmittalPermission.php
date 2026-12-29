@@ -21,7 +21,7 @@ final class SubmittalPermission
     public const CONTRACTOR_TYPES = ['tr', 'ir', 'rfssa', 'rfsa', 'mir', 'dr', 'ot', 'cpa'];
 
     /** @var array<int, string> */
-    public const CONSULTANT_TYPES = ['ncr', 'svn'];
+    public const CONSULTANT_TYPES = ['ncr', 'svn', 'hse'];
 
     public const ACTION = 'action_submittals';
 

@@ -23,6 +23,7 @@
             'svn' => ['label' => __('SVN'), 'panel' => 'svn-tab-panel', 'heading' => __('Safety, Health, and Environment Violation Notice')],
             'ot' => ['label' => __('OT'), 'panel' => 'ot-tab-panel', 'heading' => __("Contractor's Request to Work Outside Normal Working Hours")],
             'cpa' => ['label' => __('CPA'), 'panel' => 'cpa-tab-panel', 'heading' => __("Contractor's Payment Application")],
+            'hse' => ['label' => __('HSE'), 'panel' => 'hse-tab-panel', 'heading' => __('Project Monthly HSE Statistics Report')],
         ];
     @endphp
     <script>
@@ -79,12 +80,17 @@
                         @elseif($activeType === 'svn') x-data="svnComponent()"
                         @elseif($activeType === 'ot') x-data="otComponent()"
                         @elseif($activeType === 'cpa') x-data="cpaComponent()"
+                        @elseif($activeType === 'hse') x-data="hseComponent()"
                         @endif
                         x-on:attachment-updated.window="handleAttachmentUpdatedEvent"
                         x-on:attachment-added.window="handleAttachmentAddedEvent"
                         x-on:attachment-deleted.window="handleAttachmentDeletedEvent"
                     >
-                        @include('modals.submittal-form', ['type' => $activeType, 'label' => $activeLabel, 'schema' => $activeSchema])
+                        @if($activeType === 'hse')
+                            @include('modals.hse-form', ['type' => $activeType, 'label' => $activeLabel, 'schema' => $activeSchema])
+                        @else
+                            @include('modals.submittal-form', ['type' => $activeType, 'label' => $activeLabel, 'schema' => $activeSchema])
+                        @endif
                         @if($entrySubmittals && ($activeSchema['respond_enabled'] ?? false))
                             @include('modals.submittal-respond-form', [
                                 'type' => $activeType,
@@ -312,6 +318,20 @@
                                                         <span>{{ __('Unactioned only') }}</span>
                                                     </label>
                                                 </th>
+                                                <th><flux:button variant="outline" @click="clearFilters">{{ __('Clear Filters') }}</flux:button></th>
+                                            </tr>
+                                        @elseif($activeType === 'hse')
+                                            <tr>
+                                                <th>{{ __('HSE #') }}</th><th>{{ __('Rev') }}</th><th>{{ __('Date') }}</th>
+                                                <th>{{ __('Description') }}</th>
+                                                <th>{{ __('Created By') }}</th><th></th>
+                                            </tr>
+                                            <tr>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.hse_number" /></th>
+                                                <th><flux:input size="xs" placeholder="{{ __('Filter...') }}" x-model.debounce="filters.revision" /></th>
+                                                <th><flux:input size="xs" type="date" x-model="filters.date" /></th>
+                                                <th></th>
+                                                <th></th>
                                                 <th><flux:button variant="outline" @click="clearFilters">{{ __('Clear Filters') }}</flux:button></th>
                                             </tr>
                                         @elseif($activeType === 'svn')
@@ -708,6 +728,38 @@
                                                             </template>
                                                             <div class="flex gap-1 justify-end items-center">
                                                                 @include('includes.submittal-row-actions', ['record' => 'cpa', 'onRevise' => 'showRevisionFormModal(cpa)', 'onEdit' => 'showEditFormModal(cpa)', 'onDelete' => 'deleteCpa(cpa)', 'deleting' => 'deleting === cpa.id'])
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        @elseif($activeType === 'hse')
+                                            <template x-if="hses.length === 0"><tr><td colspan="6" class="text-center text-gray-400 py-8">{{ __('No HSEs found.') }}</td></tr></template>
+                                            <template x-for="hse in hses" :key="hse.id + getLastUpdatedAttachment(hse)">
+                                                <tr>
+                                                    <td class="whitespace-nowrap" x-text="hse.display_number"></td>
+                                                    <td x-text="hse.revision"></td>
+                                                    <td class="whitespace-nowrap" x-text="formatDate(hse.date)"></td>
+                                                    <td class="align-top whitespace-pre-line" x-text="hse.description || '—'"></td>
+                                                    <td class="align-top">
+                                                        <div class="min-w-44 py-1">
+                                                            <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100" x-text="hse.creator?.name || '—'"></div>
+                                                            <div class="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500" x-text="hse.creator?.company_name || ''"></div>
+                                                            <div class="mt-2 flex flex-col text-xs text-zinc-500 dark:text-zinc-400">
+                                                                <span class="font-medium text-zinc-600 dark:text-zinc-300" x-text="formatDateOnly(hse.created_at)"></span>
+                                                                <span x-text="formatTimeOnly(hse.created_at)"></span>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <div class="flex flex-col items-end gap-2">
+                                                            <template x-if="hse.can_view_attachment">
+                                                                <div x-data="{ attachable: hse, attachable_type: 'submittal' }">
+                                                                    @include('includes.attachments-list')
+                                                                </div>
+                                                            </template>
+                                                            <div class="flex gap-1 justify-end items-center">
+                                                                @include('includes.submittal-row-actions', ['record' => 'hse', 'onRevise' => 'showRevisionFormModal(hse)', 'onEdit' => 'showEditFormModal(hse)', 'onDelete' => 'deleteHse(hse)', 'deleting' => 'deleting === hse.id'])
                                                             </div>
                                                         </div>
                                                     </td>
