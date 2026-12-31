@@ -163,7 +163,7 @@ The Contractor's Daily Report (`dr`) is a single type covering all five sheets o
 
 `ot` (Contractor's Request to Work Outside Normal Working Hours) is a contractor type whose approval stage carries grouped action items: the Engineer’s Representative sets Permission Approved (Yes/No tick), comments, and the assigned-staff overtime rows (Position No., Position, Name, From, To, Hours) in the standard action form; grouped action items are created by the action endpoint and cleared by un-action (`stageFormConfig()` exposes them as `action_item_groups`).
 
-`hse` (Project Monthly HSE Statistics Report) is a consultant, entry-only monthly grid: one record per month (`month` select + `year`), with ~88 metric fields printed into the selected month's column of the full-year two-page template. The schema declares `pdf.pages` with `template_page` 1/2 into the same baked file and a `month_columns` offset map; the renderer shifts monthly fields by the record's month.
+`hse` (Project Monthly HSE Statistics Report) is a contractor, entry-only monthly grid: one record per month (`month` select + `year`), with ~88 metric fields printed into the selected month's column of the full-year two-page template. The schema declares `pdf.pages` with `template_page` 1/2 into the same baked file and a `month_columns` offset map; the renderer shifts monthly fields by the record's month.
 
 `svn` uses the repeatable row machinery for its seven item-description rows. Row columns can read a different item key through `source` and only draw for a matching code through `when` plus `mark`, which is how the selected `A`/`B`/`C` action code produces a tick in the correct column. Row geometry accepts either one height or a list of per-row heights when the form's rows are uneven.
 

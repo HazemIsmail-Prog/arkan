@@ -124,7 +124,7 @@ function entrySplitUser(array $permissionNames): User
 }
 
 test('entry permissions are mapped per family', function () {
-    foreach (['tr', 'ir', 'rfssa', 'rfsa', 'mir', 'dr'] as $type) {
+    foreach (['tr', 'ir', 'rfssa', 'rfsa', 'mir', 'dr', 'ot', 'cpa', 'hse'] as $type) {
         expect(SubmittalPermission::entryFor($type))->toBe(SubmittalPermission::CONTRACTOR_ENTRY);
     }
 

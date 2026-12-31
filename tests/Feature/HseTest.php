@@ -70,7 +70,7 @@ test('users without submittal permission cannot view the hse list', function () 
 });
 
 test('users with submittal permission can view the hse page', function () {
-    $this->actingAs(createHseUser(['consultant_submittals_entry']))
+    $this->actingAs(createHseUser(['contractor_submittals_entry']))
         ->get('/hse')
         ->assertOk()
         ->assertSee('Submittals')
@@ -79,9 +79,9 @@ test('users with submittal permission can view the hse page', function () {
         ->assertDontSee('hse-action-modal');
 });
 
-test('a consultant-entry user can create an hse with a generated two-page pdf', function () {
+test('a contractor-entry user can create an hse with a generated two-page pdf', function () {
     Storage::fake('s3');
-    $user = createHseUser(['consultant_submittals_entry']);
+    $user = createHseUser(['contractor_submittals_entry']);
 
     $response = $this->actingAs($user)
         ->postJson('/hse', hsePayload())
@@ -102,9 +102,9 @@ test('a consultant-entry user can create an hse with a generated two-page pdf', 
         ->and(Storage::disk('s3')->get($attachment->path))->toStartWith('%PDF');
 });
 
-test('a contractor-entry user cannot create an hse', function () {
+test('a consultant-entry user cannot create an hse', function () {
     Storage::fake('s3');
-    $user = createHseUser(['contractor_submittals_entry']);
+    $user = createHseUser(['consultant_submittals_entry']);
 
     $this->actingAs($user)->postJson('/hse', hsePayload())->assertForbidden();
 
@@ -113,7 +113,7 @@ test('a contractor-entry user cannot create an hse', function () {
 
 test('the hse form omits the revision and the server defaults it to 00', function () {
     Storage::fake('s3');
-    $user = createHseUser(['consultant_submittals_entry']);
+    $user = createHseUser(['contractor_submittals_entry']);
 
     $payload = hsePayload();
     unset($payload['revision']);
@@ -125,7 +125,7 @@ test('the hse form omits the revision and the server defaults it to 00', functio
 
 test('updating an hse replaces the generated pdf', function () {
     Storage::fake('s3');
-    $user = createHseUser(['consultant_submittals_entry']);
+    $user = createHseUser(['contractor_submittals_entry']);
 
     $this->actingAs($user)->postJson('/hse', hsePayload())->assertCreated();
     $hse = hseRecord();
@@ -146,7 +146,7 @@ test('updating an hse replaces the generated pdf', function () {
 
 test('an hse can be regenerated and deleted', function () {
     Storage::fake('s3');
-    $user = createHseUser(['consultant_submittals_entry', 'delete_submittals']);
+    $user = createHseUser(['contractor_submittals_entry', 'delete_submittals']);
 
     $this->actingAs($user)->postJson('/hse', hsePayload())->assertCreated();
     $hse = hseRecord();
@@ -163,7 +163,7 @@ test('an hse can be regenerated and deleted', function () {
 
 test('the hse action endpoint is unavailable', function () {
     Storage::fake('s3');
-    $user = createHseUser(['consultant_submittals_entry', 'action_submittals']);
+    $user = createHseUser(['contractor_submittals_entry', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/hse', hsePayload())->assertCreated();
     $hse = hseRecord();
@@ -175,7 +175,7 @@ test('the hse action endpoint is unavailable', function () {
 
 test('hse records are listed newest number first without actionable flags', function () {
     Storage::fake('s3');
-    $user = createHseUser(['consultant_submittals_entry', 'action_submittals']);
+    $user = createHseUser(['contractor_submittals_entry', 'action_submittals']);
 
     $this->actingAs($user)->postJson('/hse', hsePayload(['hse_number' => '2026-02', 'month' => 'feb']))->assertCreated();
     $this->actingAs($user)->postJson('/hse', hsePayload(['hse_number' => '2026-10', 'month' => 'oct']))->assertCreated();
